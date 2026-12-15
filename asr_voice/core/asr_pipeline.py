@@ -334,9 +334,9 @@ def stop_session(app) -> None:
     # 本地引擎（FunASR）无服务端断句，stop() 同步冲刷的 FINAL 就是用户最后那句——正常停止必须
     # 放行上屏（否则"悬浮条有字但输入框没进去"）；云端引擎与打断停止维持硬切断，冲刷的中间帧/
     # 尾句 FINAL/排队注入一律不上屏（否则"点了停止还在出字"）。判别改用显式标记
-    #（腾讯 preview 分支现也有 end_segment 客户端切句）。
+    #（腾讯 Hy-ASR 客户端切句分支同样有 end_segment）。
     is_funasr = app.asr is not None and bool(getattr(app.asr, "sync_stop_flush", False))
-    # 腾讯 Hy-ASR preview 分支：服务端无断句，end 冲刷的 final 才携带最后一
+    # 腾讯 Hy-ASR 客户端切句分支：服务端不断句，end 冲刷的 final 才携带最后
     # 句文本——短句（如两个字）整句都在尾部，正常停止不放行的话整句永远
     # 进不了输入框（"识别了但一直不发送"），按 FunASR 同语义放行"停止即上屏"
     preview_flush = app.asr is not None and bool(

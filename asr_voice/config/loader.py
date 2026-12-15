@@ -26,6 +26,16 @@ from .defaults import DEFAULTS
 # 读方见不到中间态）；本锁只负责进程内线程串行。
 _CONFIG_WRITE_LOCK = threading.Lock()
 
+# 腾讯云 Hy-ASR 引擎名：正式版，及其历史预览版名称（旧配置迁移用）。
+# 两个名称的握手参数、返回帧结构与服务端断句行为一致。
+TENCENT_HY_ASR_ENGINE = "Hy-ASR"
+TENCENT_HY_ASR_LEGACY_ENGINE = "Hy-ASR-3.0-preview"
+# tencent 节下取值为引擎名的字段
+_TENCENT_ENGINE_FIELDS = (
+    "engine_model_type", "menu_model_large_2_0", "menu_model_large_1_0",
+    "menu_model_general",
+)
+
 
 def _deep_merge(base: dict, override: dict) -> dict:
     """递归合并 override 到 base，返回新 dict。"""
@@ -218,6 +228,15 @@ def load_config(path: str | Path | None = None) -> dict:
             _log.info("已迁移 volcengine.app_key -> %s",
                       "access_token" if volc.get("app_id") else "api_key")
 
+    # 迁移：Hy-ASR 预览版引擎名 -> 正式版引擎名。只改写内存中的配置，不回写文件。
+    tencent = cfg.get("tencent", {})
+    if isinstance(tencent, dict):
+        for field in _TENCENT_ENGINE_FIELDS:
+            if tencent.get(field) == TENCENT_HY_ASR_LEGACY_ENGINE:
+                tencent[field] = TENCENT_HY_ASR_ENGINE
+                _log.info("已迁移 tencent.%s：%s -> %s", field,
+                          TENCENT_HY_ASR_LEGACY_ENGINE, TENCENT_HY_ASR_ENGINE)
+
     return cfg
 
 
@@ -277,7 +296,7 @@ def validate_config(cfg: dict) -> list[str]:
             "16k_fr", "16k_de", "16k_zh_dialect",
             "16k_zh_en", "16k_multi_lang", "16k_en_large", "8k_zh_large",
             "16k_zh_en_2.0", "16k_zh_en_speaker_2.0",
-            "Hy-ASR-3.0-preview",
+            TENCENT_HY_ASR_ENGINE,
             "8k_zh", "8k_en",
         }
         if engine_model not in valid_engines:

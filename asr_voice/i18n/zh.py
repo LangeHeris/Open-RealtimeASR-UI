@@ -197,7 +197,7 @@ MESSAGES: dict[str, str] = {
     # 新增模型只需补词条，漏补会被 test_engine_preset_i18n 抓住。
     "engine.model.16k_zh_en_2_0": "中英大模型 2.0 · 中英+31方言",
     "engine.model.16k_zh_en_speaker_2_0": "中英大模型 2.0 · 说话人分离",
-    "engine.model.hy_asr_3_0_preview": "Hy-ASR 3.0 预览 · 内测·客户端断句",
+    "engine.model.hy_asr": "Hy-ASR 3.0 · 中英+方言·按停顿切句",
     "engine.model.16k_zh_en": "中英大模型 1.0 · 中英+31方言",
     "engine.model.16k_multi_lang": "多语种大模型 · 15语种",
     "engine.model.16k_en_large": "英文大模型",

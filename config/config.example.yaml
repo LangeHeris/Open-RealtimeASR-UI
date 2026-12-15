@@ -15,11 +15,11 @@ tencent:
   app_id: ""
 
   # 实时识别引擎类型，可选：
-  #   Hy-ASR-3.0-preview Hy-ASR 3.0（大模型·中英+方言，默认）
+  #   Hy-ASR            Hy-ASR 3.0（大模型·中英+方言，默认）
   #   16k_zh_en         中英大模型 1.0（中英混合识别）
   #   16k_zh            通用中文
   #   16k_zh_dialect    多方言（23 种）
-  engine_model_type: "Hy-ASR-3.0-preview"
+  engine_model_type: "Hy-ASR"
 
   # 标点过滤：0 不过滤 | 1 过滤句末标点 | 2 过滤所有标点
   filter_punc: 1

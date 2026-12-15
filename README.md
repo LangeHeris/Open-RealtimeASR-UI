@@ -83,7 +83,7 @@ python run.py
 | 引擎 | 模型 / 版本 | 密钥 | 说明 |
 | :-- | :-- | :-- | :-- |
 | 阿里云百炼（默认） | 通用引擎 `paraformer-realtime-v2`；大模型版 `qwen-audio-3.0-asr-flash-streaming` | `api_key` | 支持语气词过滤、热词表、语种提示 |
-| 腾讯云 | 三档可配：大模型2.0（默认 `16k_zh_en_2.0`）/ 大模型1.0（`16k_zh_en`）/ 通用引擎（`16k_zh`）；直调默认 `Hy-ASR-3.0-preview` | `secret_id` + `secret_key` + `app_id` | 每档实际调用的模型可在设置中改选；支持标点 / 数字 / 脏词 / 语气词过滤 |
+| 腾讯云 | 三档可配：大模型2.0（默认 `16k_zh_en_2.0`）/ 大模型1.0（`16k_zh_en`）/ 通用引擎（`16k_zh`）；直调默认 `Hy-ASR` | `secret_id` + `secret_key` + `app_id` | 每档实际调用的模型可在设置中改选；支持标点 / 数字 / 脏词 / 语气词过滤 |
 | 讯飞 | 大模型版 `autodialect`（中英 + 202 方言）；标准版（中英） | 大模型版 `app_id`+`api_key`+`api_secret`；标准版 `std_app_id`+`std_api_key` | 两版密钥独立、互不通用 |
 | 火山引擎 | 豆包 2.0（`seedasr`）/ 1.0（`bigasr`），两代计费独立配置 | 新版 `api_key`；旧版 `app_id`+`access_token` | 支持二遍识别 + 语义顺滑（DDC） |
 | 本地引擎 FunASR | `paraformer-zh-streaming` | 无需密钥 | 完全离线、免费，CPU / GPU 均可 |

@@ -471,8 +471,8 @@ _ABOUT_OSS = [
 _ABOUT_CONTACT_URL = "https://space.bilibili.com/3492318/dynamic"
 
 # 关于页「使用帮助」卡：仓库里的用户文档，按界面语言选中文/英文版。
-# 只服务源码构建——发行构建的 Help 卡不建这个入口（链接指向的完整版说明书
-# 里讲的是云端引擎与密钥配置，发行版没有那些能力）。
+# 入口按 steam_integration.external_services_allowed() 门控：外部服务不可用时
+# 关于页不建这个入口——链接指向的完整说明书讲的是云端引擎与密钥配置的用法。
 _ABOUT_DOC_URLS = {
     "zh": "https://github.com/LangeHeris/Open-RealtimeASR-UI/blob/main/docs/User_Doc_zh.md",
     "en": "https://github.com/LangeHeris/Open-RealtimeASR-UI/blob/main/docs/User_Doc_en.md",
@@ -2003,7 +2003,7 @@ class SettingsDialog(QDialog):
         cards.append(about)
 
         # 使用帮助：内置文档离线可读（不依赖网络 / 版本严格对应）
-        # 源码构建另有在线入口看最新版；发行构建没有它，见下方 if
+        # 在线完整说明书入口按外部服务门控显示，见下方 if
         help_card = AccordionCard(t("set.about.help_title"),
                                   t("set.about.help_desc"))
         v = QVBoxLayout(help_card.body_container())
@@ -2014,8 +2014,8 @@ class SettingsDialog(QDialog):
         doc_btn = QPushButton(t("set.about.help_btn"))
         if doc_path() is None:
             # 这台机器上没有随包文档（干净克隆缺文件、安装目录不完整等）。
-            # 提示语分构建：源码构建能跳在线文档，发行构建没有那个入口
-            # （见下方 if），只能引导去修安装。
+            # 提示语分构建：源码构建能跳在线文档；发行构建的提示只引导修复
+            # 安装（在线入口按门控出现，不作为失败兜底）。
             doc_btn.setEnabled(False)
             doc_btn.setToolTip(t("set.about.help_missing_offline" if is_steam_build()
                                  else "set.about.help_missing"))
@@ -2023,11 +2023,10 @@ class SettingsDialog(QDialog):
             doc_btn.setToolTip(t("set.about.help_btn_tip"))
         doc_btn.clicked.connect(self._open_bundled_doc)
         row.addWidget(doc_btn)
-        # 在线文档入口只在源码构建出现：链接指向仓库里的完整说明书，里面写着
-        # 云端引擎、密钥配置与 AI 功能的用法，而发行构建没有这些能力——点进去
-        # 等于给玩家讲不存在的功能。发行构建的说明书随包分发，与版本严格对应，
-        # 不需要在线兜底。
-        if not is_steam_build():
+        # 在线文档入口只在外部服务可用时出现：链接指向仓库里的完整说明书，
+        # 内容是云端引擎、密钥配置与 AI 功能的用法；这些能力不可用时该入口
+        # 不建。发行构建的说明书随包分发，与版本严格对应，不依赖在线兜底。
+        if external_services_allowed():
             online_btn = QPushButton(t("set.about.help_btn_online"))
             online_btn.setToolTip(self._doc_url())
             online_btn.clicked.connect(self._open_doc_url)
@@ -2081,7 +2080,7 @@ class SettingsDialog(QDialog):
         from .doc_viewer import open_user_doc
         dlg = open_user_doc(parent=self, cfg=self.cfg)
         if dlg is None:
-            # 失败提示同样不能指向在线文档：发行构建没有那个入口
+            # 发行构建的失败提示不指向在线文档：该入口按门控出现，不作为兜底
             QMessageBox.warning(
                 self, t("common.notice"),
                 t("set.about.help_open_fail_offline" if is_steam_build()

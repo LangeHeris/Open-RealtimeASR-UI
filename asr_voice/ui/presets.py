@@ -22,7 +22,7 @@ TENCENT_CATEGORIES = [
     ("large_2_0", "engine.cat.tencent.large_2_0", [
         ("16k_zh_en_2.0",         "engine.model.16k_zh_en_2_0"),
         ("16k_zh_en_speaker_2.0", "engine.model.16k_zh_en_speaker_2_0"),
-        ("Hy-ASR-3.0-preview",    "engine.model.hy_asr_3_0_preview"),
+        ("Hy-ASR",                "engine.model.hy_asr"),
     ]),
     ("large_1_0", "engine.cat.tencent.large_1_0", [
         ("16k_zh_en",      "engine.model.16k_zh_en"),
@@ -189,7 +189,7 @@ def get_engines(order: str | None = None):
 def engine_group_of(engine_id: str) -> str:
     """引擎 ID -> 提供商分组（tencent/aliyun/xfyun/volcengine/funasr）。
 
-    腾讯云历史 ID 无前缀（如 16k_zh、Hy-ASR-3.0-preview），默认归入 tencent。
+    腾讯云历史 ID 无前缀（如 16k_zh、Hy-ASR），默认归入 tencent。
     """
     for prefix in ("funasr", "aliyun", "xfyun", "volcengine"):
         if engine_id.startswith(prefix):

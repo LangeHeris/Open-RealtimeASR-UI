@@ -194,7 +194,7 @@ MESSAGES: dict[str, str] = {
     # ---- 引擎模型标签（键名由 presets._model_key 归一化 engine_id 派生）----
     "engine.model.16k_zh_en_2_0": "ZH-EN Large 2.0 · ZH/EN + 31 dialects",
     "engine.model.16k_zh_en_speaker_2_0": "ZH-EN Large 2.0 · Speaker diarization",
-    "engine.model.hy_asr_3_0_preview": "Hy-ASR 3.0 Preview · Beta, client-side segmentation",
+    "engine.model.hy_asr": "Hy-ASR 3.0 · ZH/EN + dialects, pause-based segmentation",
     "engine.model.16k_zh_en": "ZH-EN Large 1.0 · ZH/EN + 31 dialects",
     "engine.model.16k_multi_lang": "Multilingual Large · 15 languages",
     "engine.model.16k_en_large": "English Large",

@@ -525,7 +525,7 @@ VAD 相关参数（设置 → 录音检测 → 语音检测）：
 | 引擎 | 模型 / 版本 | 密钥 | 说明 |
 | --- | --- | --- | --- |
 | 阿里云百炼（默认） | `paraformer-realtime-v2`（默认）/ `qwen-audio-3.0-asr-flash-streaming`（Qwen Audio 大模型，更准） | `api_key` | 默认 Paraformer v2；Qwen Audio 大模型识别更准，支持去语气词 |
-| 腾讯云 | `Hy-ASR-3.0-preview` / `16k_zh` / `16k_zh_en` / `16k_zh_dialect` 等 | `secret_id` + `secret_key` + `app_id` | 实时流式，WebSocket 签名直连 |
+| 腾讯云 | `Hy-ASR` / `16k_zh` / `16k_zh_en` / `16k_zh_dialect` 等 | `secret_id` + `secret_key` + `app_id` | 实时流式，WebSocket 签名直连 |
 | 讯飞 | 大模型版（`autodialect`/`autominor`）/ 标准版（中英） | 大模型版 `app_id+api_key+api_secret`；标准版 `std_app_id+std_api_key` | `edition` 切换两套独立密钥 |
 | 火山引擎 | 豆包流式 1.0（`bigasr`）/ 2.0（`seedasr`），计费独立配置 | 新版 `api_key`；旧版 `app_id`+`access_token` | 二进制流式协议，支持二遍识别 + 语义顺滑（DDC） |
 | 本地 FunASR | `paraformer-zh-streaming` | **无需密钥** | 完全离线，CPU/GPU，启动后台预热，首次自动下载模型 |
@@ -563,7 +563,7 @@ VAD 相关参数（设置 → 录音检测 → 语音检测）：
 | 阿里云 | `paraformer-realtime-v2` | Paraformer v2 · 通用（中英日韩+方言，支持语气词过滤，默认） |
 | 腾讯云 | `16k_zh_en_2.0` | 中英大模型 2.0 · 中英+31 方言 |
 | 腾讯云 | `16k_zh_en_speaker_2.0` | 中英大模型 2.0 · 说话人分离 |
-| 腾讯云 | `Hy-ASR-3.0-preview` | Hy-ASR 3.0 预览 · 内测·客户端断句 |
+| 腾讯云 | `Hy-ASR` | Hy-ASR 3.0 · 中英+方言·按停顿切句 |
 | 腾讯云 | `16k_zh_en` | 中英大模型 1.0 · 中英+31 方言 |
 | 腾讯云 | `16k_multi_lang` | 多语种大模型 · 15 语种 |
 | 腾讯云 | `16k_en_large` | 英文大模型 |
@@ -573,6 +573,15 @@ VAD 相关参数（设置 → 录音检测 → 语音检测）：
 | 腾讯云 | `16k_zh_medical` | 中文医疗 |
 | 腾讯云 | `16k_yue` | 粤语 |
 | 腾讯云 | `16k_zh_dialect` | 多方言 · 23 种 |
+
+**Hy-ASR 3.0 已知限制**（相对 `16k_zh_en_2.0` 等服务端逐句引擎）：
+
+- **不逐句返回**：服务端每帧返回整段累积文本，逐句上屏由程序按说话停顿在本地切分。一句定稿要等停顿稳定，比逐句引擎慢；停止录音时最后一句直接上屏。
+- **断句参数不生效**：`needvad`、`vad_silence_time`、`max_speak_time` 不在该引擎的官方支持名单内，传了也不会缩短定稿延迟。
+- **过滤参数不生效**：标点、数字、脏词、语气词过滤不随请求下发，全部在本地结果上处理。中间帧标点可能反复改写（如"，"变"。"），以定稿为准。
+- **时长与格式限制**：单次识别 ≤ 5 分钟，仅支持 16k 单声道 PCM。
+- **不支持**：话者分离、词汇替换、噪音参数阈值。
+- 官方接口文档未写明返回粒度，也未把该引擎列入断句参数支持名单；上述断句与过滤行为以实际接入为准。
 
 讯飞/火山的菜单分类名即档位（见上表），无需另对照。
 
@@ -597,7 +606,7 @@ VAD 相关参数（设置 → 录音检测 → 语音检测）：
 | --- | --- | --- |
 | `secret_id` / `secret_key` | 空 | 从 https://console.cloud.tencent.com/cam/capi 获取 |
 | `app_id` | 空 | 从 https://console.cloud.tencent.com/asr 获取 |
-| `engine_model_type` | `Hy-ASR-3.0-preview` | 右键菜单「通用引擎」以外的直接调用模型：默认 Hy-ASR 3.0（大模型·中英+方言，内测版服务端无断句，客户端按说话停顿切句，切句节奏受 `vad.silence_duration_ms` 影响；停止录音时会把最后一句直接上屏，短句如两个字也不会丢）；候选见 6.2 节模型对照表 |
+| `engine_model_type` | `Hy-ASR` | 右键菜单「通用引擎」以外的直接调用模型：默认 Hy-ASR 3.0（大模型·中英+方言，服务端不断句，客户端按说话停顿切句，切句节奏受 `vad.silence_duration_ms` 影响；停止录音时会把最后一句直接上屏，短句如两个字也不会丢）；候选见 6.2 节模型对照表 |
 | `menu_model_large_2_0` | `16k_zh_en_2.0` | 右键菜单「大模型2.0」档实际调用的模型（设置页「引擎参数」下拉可改） |
 | `menu_model_large_1_0` | `16k_zh_en` | 右键菜单「大模型1.0」档实际调用的模型 |
 | `menu_model_general` | `16k_zh` | 右键菜单「通用引擎」档实际调用的模型 |

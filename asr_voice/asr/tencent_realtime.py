@@ -51,10 +51,11 @@ CUT_MAX_WAIT_MS = 2000
 
 # 引擎协议分支（JSON 结构与握手参数集不同）：v1 用 result.slice_type +
 # voice_text_str；v2 用 sentences{sentence, sentence_type, sentence_id}；
-# preview（Hy-ASR-3.0-preview）不支持 VAD/热词/过滤，握手只发基础参数、
-# final 仅在 end 冲刷时返回。
+# preview 分支（Hy-ASR，含其历史预览版名称）的 JSON 结构同 v1，但服务端不按
+# 停顿断句、needvad 不生效：会中只返回累积全文，final 仅在 end 冲刷时返回，
+# 逐句由客户端切出（见下方「客户端切句」）；握手只发基础参数。
 V2_ENGINES = {"16k_zh_en_2.0", "16k_zh_en_speaker_2.0"}
-PREVIEW_ENGINES = {"Hy-ASR-3.0-preview"}
+PREVIEW_ENGINES = {"Hy-ASR", "Hy-ASR-3.0-preview"}
 
 # filter_punc 口径（与服务端一致）：0 不过滤；1 去掉句末标点；2 去掉全部标点。
 # 2.0 / preview 分支的服务端结果不保证按此过滤（每句末尾仍带句号），
@@ -175,7 +176,7 @@ class TencentRealtimeASR:
         # 三分支参数集按各自接口文档设计（发未定义的参数可能被拒或忽略）：
         # - v1：filter_punc 只定义 0/1（去句末句号），「过滤所有标点」由客户端完成
         # - v2：握手参数表无 filter_punc，标点过滤全由客户端兜底（见 _apply_punc_filter）
-        # - preview：仅基础参数（官方声明不支持 vad/热词/词汇替换/噪音阈值）
+        # - preview：仅基础参数（该分支服务端不按停顿断句，VAD 类参数不生效）
         branch = self._engine_branch()
         params = {
             "secretid": self.secret_id,

@@ -521,7 +521,7 @@ Both switches take effect at the start of each recording according to their curr
 | Engine | Model / Version | Key(s) | Notes |
 | --- | --- | --- | --- |
 | Alibaba Cloud Model Studio (default) | `paraformer-realtime-v2` (default) / `qwen-audio-3.0-asr-flash-streaming` (Qwen Audio large model, more accurate) | `api_key` | Default is Paraformer v2; the Qwen Audio large model recognizes more accurately and supports filler-word removal |
-| Tencent Cloud | `Hy-ASR-3.0-preview` / `16k_zh` / `16k_zh_en` / `16k_zh_dialect`, etc. | `secret_id` + `secret_key` + `app_id` | Real-time streaming; direct WebSocket connection with signature authentication |
+| Tencent Cloud | `Hy-ASR` / `16k_zh` / `16k_zh_en` / `16k_zh_dialect`, etc. | `secret_id` + `secret_key` + `app_id` | Real-time streaming; direct WebSocket connection with signature authentication |
 | iFLYTEK | Large-model edition (`autodialect`/`autominor`) / Standard edition (ZH/EN) | Large-model edition `app_id+api_key+api_secret`; Standard edition `std_app_id+std_api_key` | `edition` switches between the two independent key sets |
 | Volcengine | Doubao streaming 1.0 (`bigasr`) / 2.0 (`seedasr`), billing configured independently | New version `api_key`; legacy `app_id`+`access_token` | Binary streaming protocol; supports secondary recognition + disfluency removal (DDC) |
 | Local FunASR | `paraformer-zh-streaming` | **No key required** | Fully offline, CPU/GPU, background warm-up at startup, model auto-downloaded on first use |
@@ -559,7 +559,7 @@ Related notes:
 | Alibaba Cloud | `paraformer-realtime-v2` | Paraformer v2 · General (ZH/EN/JA/KO + dialects, supports filler-word filtering, default) |
 | Tencent Cloud | `16k_zh_en_2.0` | ZH-EN Large 2.0 · ZH/EN + 31 dialects |
 | Tencent Cloud | `16k_zh_en_speaker_2.0` | ZH-EN Large 2.0 · Speaker diarization |
-| Tencent Cloud | `Hy-ASR-3.0-preview` | Hy-ASR 3.0 Preview · Beta, client-side segmentation |
+| Tencent Cloud | `Hy-ASR` | Hy-ASR 3.0 · ZH/EN + dialects, pause-based segmentation |
 | Tencent Cloud | `16k_zh_en` | ZH-EN Large 1.0 · ZH/EN + 31 dialects |
 | Tencent Cloud | `16k_multi_lang` | Multilingual Large · 15 languages |
 | Tencent Cloud | `16k_en_large` | English Large |
@@ -569,6 +569,15 @@ Related notes:
 | Tencent Cloud | `16k_zh_medical` | Chinese Medical |
 | Tencent Cloud | `16k_yue` | Cantonese |
 | Tencent Cloud | `16k_zh_dialect` | Multi-dialect · 23 types |
+
+**Hy-ASR 3.0 known limitations** (compared with server-segmented engines such as `16k_zh_en_2.0`):
+
+- **No sentence-by-sentence return**: the server returns the cumulative full text in each frame; sentence-by-sentence display is produced locally by splitting on speech pauses. A sentence is finalized only after the pause stabilizes, so it lags behind server-segmented engines. The last sentence is posted immediately when recording stops.
+- **Segmentation parameters have no effect**: `needvad`, `vad_silence_time` and `max_speak_time` are not in this engine's supported list, so passing them does not shorten the finalization delay.
+- **Filtering parameters have no effect**: punctuation, number, profanity and filler-word filtering are not sent with the request; they are applied locally to the result. Punctuation may change in intermediate frames (e.g. "," becomes "。"); the finalized text is authoritative.
+- **Duration and format limits**: up to 5 minutes per recognition, 16k mono PCM only.
+- **Not supported**: speaker diarization, text replacement, noise threshold.
+- The official API documentation does not specify the return granularity and does not list this engine under the segmentation parameters; the segmentation and filtering behavior above reflects the actual integration.
 
 For iFLYTEK/Volcengine, the menu category names are the tiers themselves (see table above); no separate mapping is needed.
 
@@ -593,7 +602,7 @@ Related configuration (`config.yaml` → `tencent`):
 | --- | --- | --- |
 | `secret_id` / `secret_key` | empty | Obtain from https://console.cloud.tencent.com/cam/capi |
 | `app_id` | empty | Obtain from https://console.cloud.tencent.com/asr |
-| `engine_model_type` | `Hy-ASR-3.0-preview` | The model called directly by right-click menu entries other than "General Engines": default Hy-ASR 3.0 (large model, ZH/EN + dialects; in this beta the server does no sentence segmentation — the client splits sentences by speech pauses, and the splitting cadence is affected by `vad.silence_duration_ms`; when recording stops, the last sentence is typed immediately, so even a short two-character sentence is not lost); for candidates see the model reference table in §6.2 |
+| `engine_model_type` | `Hy-ASR` | The model called directly by right-click menu entries other than "General Engines": default Hy-ASR 3.0 (large model, ZH/EN + dialects; the server does no sentence segmentation — the client splits sentences by speech pauses, and the splitting cadence is affected by `vad.silence_duration_ms`; when recording stops, the last sentence is typed immediately, so even a short two-character sentence is not lost); for candidates see the model reference table in §6.2 |
 | `menu_model_large_2_0` | `16k_zh_en_2.0` | The model actually called by the right-click menu "Large Model 2.0" tier (changeable from the dropdown on the Settings "Engine Parameters" page) |
 | `menu_model_large_1_0` | `16k_zh_en` | The model actually called by the right-click menu "Large Model 1.0" tier |
 | `menu_model_general` | `16k_zh` | The model actually called by the right-click menu "General Engines" tier |

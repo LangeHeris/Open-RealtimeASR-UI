@@ -9,7 +9,7 @@ DEFAULTS = {
         "secret_id": "",
         "secret_key": "",
         "app_id": "",
-        "engine_model_type": "Hy-ASR-3.0-preview",   # Hy-ASR 3.0（大模型·中英+方言）
+        "engine_model_type": "Hy-ASR",   # Hy-ASR 3.0（大模型·中英+方言）
         "filter_punc": 1,
         "convert_num_mode": 1,
         "filter_dirty": 0,
