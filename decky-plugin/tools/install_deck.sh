@@ -41,6 +41,11 @@ else
   echo "[WARN] 缺少 dist/：先在开发机执行 npm install && npm run build" >&2
 fi
 
+if [ -d "$SRC/assets" ]; then
+  run_priv rm -rf "$DEST/assets"
+  run_priv cp -R "$SRC/assets" "$DEST/assets"
+fi
+
 if [ -d "$SRC/bin" ]; then
   run_priv rm -rf "$DEST/bin"
   run_priv cp -R "$SRC/bin" "$DEST/bin"
@@ -84,4 +89,4 @@ echo "  1) 配置引擎/密钥/LLM/热键（二选一）："
 echo "     - 游戏模式 QAM -> Decky -> ORI Deck 填写并点「保存配置」；或"
 echo "     - 桌面模式编辑 ~/.config/ori-deck/config.json 后重启 plugin_loader"
 echo "  2) 桌面模式打开任意输入框（浏览器/文本编辑器），按住热键说话，松手自动粘贴。"
-echo "     用 Deck 自带手柄触发时，请在 Steam 控制器布局把某个组合键映射成所选热键（默认 F24，建议改成 F12/右Ctrl 更好映射）。"
+echo "     用 Deck 自带手柄触发时，请在 Steam 控制器布局把某个组合键映射成所选热键（默认 F12）。"

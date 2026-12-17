@@ -78,6 +78,11 @@ interface ClipboardCfg {
   backend: string;
 }
 
+interface FeedbackCfg {
+  sound: boolean;
+  notify: boolean;
+}
+
 interface PluginConfig {
   engine: string;
   aliyun: AliyunCfg;
@@ -88,6 +93,7 @@ interface PluginConfig {
   hotkey: HotkeyCfg;
   recording: RecordingCfg;
   clipboard: ClipboardCfg;
+  feedback: FeedbackCfg;
 }
 
 interface ConfigResponse {
@@ -601,6 +607,20 @@ function Content() {
             rgOptions={meta.clipboard_backends.map((b) => ({ label: b, data: b }))}
             selectedOption={cfg.clipboard.backend}
             onChange={(option: any) => setField("clipboard", "backend", option.data)}
+          />
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ToggleField
+            label="提示音（开始/完成/出错）"
+            checked={cfg.feedback.sound}
+            onChange={(v: boolean) => setField("feedback", "sound", v)}
+          />
+        </PanelSectionRow>
+        <PanelSectionRow>
+          <ToggleField
+            label="桌面通知（桌面模式弹结果）"
+            checked={cfg.feedback.notify}
+            onChange={(v: boolean) => setField("feedback", "notify", v)}
           />
         </PanelSectionRow>
         <PanelSectionRow>

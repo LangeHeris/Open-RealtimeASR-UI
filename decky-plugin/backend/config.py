@@ -81,6 +81,10 @@ DEFAULTS: dict[str, Any] = {
     "clipboard": {
         "backend": "auto",  # auto | klipper | wl-copy | xclip | xsel | fake | none
     },
+    "feedback": {
+        "sound": True,   # 开始/完成/出错提示音（pw-play/paplay）
+        "notify": True,  # 桌面模式 notify-send 通知
+    },
 }
 
 

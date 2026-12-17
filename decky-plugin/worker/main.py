@@ -53,6 +53,28 @@ class WorkerSession:
         self._engine: Any = None
         self._last_voice = time.monotonic()
         self._started_at = time.monotonic()
+        self._fb_cfg: dict[str, Any] = {"sound": True, "notify": True}
+        self._cfg_loaded = False
+
+    # ---- 反馈（提示音/通知） ----
+
+    def _cue(self, name: str) -> None:
+        if not bool(self._fb_cfg.get("sound", True)):
+            return
+        try:
+            from worker.feedback import play_cue
+            play_cue(name, str(self.plugin_dir))
+        except Exception:
+            logger.debug("提示音播放异常", exc_info=True)
+
+    def _notify(self, title: str, body: str) -> None:
+        if not bool(self._fb_cfg.get("notify", True)):
+            return
+        try:
+            from worker.feedback import notify
+            notify(title, body)
+        except Exception:
+            logger.debug("通知发送异常", exc_info=True)
 
     # ---- 外部控制（主线程调用） ----
 
@@ -67,6 +89,10 @@ class WorkerSession:
 
     def _emit(self, payload: dict[str, Any]) -> None:
         self.worker._emit({"session_id": self.session_id, **payload})
+        if payload.get("event") == "error" and self._cfg_loaded:
+            msg = str(payload.get("message", "") or "识别出错")
+            self._cue("error")
+            self._notify("ORI Deck 出错", msg[:120])
 
     def _emit_state(self, state: str) -> None:
         self._emit({"event": "state", "state": state})
@@ -125,6 +151,8 @@ class WorkerSession:
             return
         if self.fake:
             cfg["clipboard"]["backend"] = "fake"
+        self._fb_cfg = dict(cfg.get("feedback", {"sound": True, "notify": True}))
+        self._cfg_loaded = True
 
         self._emit_state("connecting")
         try:
@@ -161,6 +189,7 @@ class WorkerSession:
             return
 
         self._emit_state("listening")
+        self._cue("start")
         rec_cfg = cfg.get("recording", {})
         auto_stop_s = float(rec_cfg.get("auto_stop_seconds", 10) or 0)
         max_session_s = float(rec_cfg.get("max_session_seconds", 60) or 0)
@@ -230,6 +259,16 @@ class WorkerSession:
                 error = "剪贴板写入失败：" + (result.error or "未知原因")
         elif fatal_error:
             error = fatal_error
+
+        if final_text and clipboard_ok:
+            self._cue("done")
+            self._notify("ORI Deck 已粘贴", final_text[:120])
+        elif error:
+            self._cue("error")
+            self._notify("ORI Deck 出错", error[:120])
+        else:
+            self._cue("done")
+            self._notify("ORI Deck", "没有识别到内容")
 
         self._emit({
             "event": "done",
