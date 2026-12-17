@@ -143,6 +143,7 @@ class Plugin:
             if self._vk is None:
                 self._vk = VirtualKeyboard()
             self._vk.press_ctrl_v()
+            _log_info("已通过 uinput 发送 Ctrl+V")
             return True
         except Exception:
             _log_exc("uinput 注入 Ctrl+V 失败")
@@ -156,10 +157,12 @@ class Plugin:
         self._hotkey_mode = str(hk.get("mode", "hold") or "hold")
 
     def _on_hotkey_down(self) -> None:
+        _log_info("热键按下（%s）", self._hotkey_key)
         if self._controller is not None:
             self._controller.on_hotkey_down()
 
     def _on_hotkey_up(self) -> None:
+        _log_info("热键松开（%s）", self._hotkey_key)
         if self._controller is not None:
             self._controller.on_hotkey_up()
 
@@ -194,6 +197,23 @@ class Plugin:
     # ---- worker 回调 ----
 
     def _on_worker_event(self, ev: dict[str, Any]) -> None:
+        kind = ev.get("event")
+        sid = ev.get("session_id", "")
+        if kind == "state":
+            _log_info("worker[%s] 状态：%s", sid, ev.get("state", ""))
+        elif kind == "interim":
+            _log_info("worker[%s] 中间结果 %d 字", sid, len(str(ev.get("text", "") or "")))
+        elif kind == "error":
+            _log_warn("worker[%s] 错误：%s", sid, ev.get("message", ""))
+        elif kind == "canceled":
+            _log_info("worker[%s] 已取消", sid)
+        elif kind == "done":
+            _log_info(
+                "worker[%s] 完成：%d 字 corrected=%s clipboard_ok=%s backend=%s error=%s",
+                sid, len(str(ev.get("text", "") or "")), ev.get("corrected"),
+                ev.get("clipboard_ok"), ev.get("clipboard_backend", ""),
+                ev.get("error", ""),
+            )
         if self._controller is not None:
             self._controller.on_worker_event(ev)
 
