@@ -1,10 +1,15 @@
 {
   "name": "ORI Deck",
   "author": "Open-RealtimeASR-UI contributors",
-  "flags": ["_root"],
+  "flags": [
+    "root"
+  ],
   "api_version": 1,
   "publish": {
-    "tags": ["utility", "voice"],
+    "tags": [
+      "utility",
+      "voice"
+    ],
     "description": "按住热键说话，松开后把云端识别（可选 LLM 修正）的结果粘贴到当前输入框。",
     "image": ""
   }
