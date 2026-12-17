@@ -17,13 +17,17 @@ BLOCK_BYTES = 3200  # 100ms @ 16k mono s16le
 
 
 def capture_argv() -> Optional[list[str]]:
-    """返回可用的录音命令候选（按优先级）；找不到任何工具返回 None。"""
-    if shutil.which("parec"):
-        return ["parec", "--format=s16le", "--rate=16000", "--channels=1"]
+    """返回可用的录音命令候选（按优先级）；找不到任何工具返回 None。
+
+    优先 pw-record：SteamOS 上 parec 虽存在，但经 SSH/后台会话启动时可能拿不到
+    默认采集流（实测返回 0 字节）；pw-record 直连 PipeWire 正常出 16k PCM。
+    """
     if shutil.which("pw-record"):
         return ["pw-record", "--format", "s16", "--rate", "16000", "--channels", "1", "-"]
     if shutil.which("pw-cat"):
         return ["pw-cat", "--record", "--format", "s16", "--rate", "16000", "--channels", "1", "-"]
+    if shutil.which("parec"):
+        return ["parec", "--format=s16le", "--rate=16000", "--channels=1"]
     return None
 
 
