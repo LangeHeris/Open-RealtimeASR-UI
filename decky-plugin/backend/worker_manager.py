@@ -144,6 +144,7 @@ class WorkerManager:
             "LC_ALL": "C.UTF-8",
             "PYTHONUNBUFFERED": "1",
             "PYTHONIOENCODING": "utf-8",
+            "PYTHONDONTWRITEBYTECODE": "1",
             "PYTHONPATH": str(self.plugin_dir),
             "ORI_DECK_PLUGIN_DIR": str(self.plugin_dir),
             "ORI_DECK_CONFIG": str(self.config_path),
