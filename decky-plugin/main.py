@@ -73,7 +73,7 @@ class Plugin:
         self._vk: Optional[VirtualKeyboard] = None
         self._listener: Optional[HotkeyListener] = None
         self._listener_error = ""
-        self._hotkey_key = "F24"
+        self._hotkey_key = "F12"
         self._hotkey_mode = "hold"
         self._unloading = False
 
@@ -153,7 +153,7 @@ class Plugin:
 
     def _apply_hotkey_cfg(self, cfg: dict[str, Any]) -> None:
         hk = cfg.get("hotkey", {})
-        self._hotkey_key = str(hk.get("key", "F24") or "F24")
+        self._hotkey_key = str(hk.get("key", "F12") or "F12")
         self._hotkey_mode = str(hk.get("mode", "hold") or "hold")
 
     def _on_hotkey_down(self) -> None:

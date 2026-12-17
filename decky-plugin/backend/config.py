@@ -11,10 +11,10 @@ from typing import Any
 
 ENGINES = ("aliyun", "tencent", "volcengine", "xfyun")
 
-# 与 linux_input.KEY_CODES 保持一致的可选热键（QAM 下拉项）。F24 给 Steam Input 映射用。
+# 与 linux_input.KEY_CODES 保持一致的可选热键（QAM 下拉项）。默认 F12：实体键盘有、Steam Input 也好映射。
 HOTKEY_CHOICES = (
+    "F12", "F11", "F10", "F9", "F8", "RIGHTCTRL", "RIGHTALT", "GRAVE",
     "F24", "F23", "F22", "F21", "F20", "F19", "F18", "F17", "F16", "F15", "F14", "F13",
-    "RIGHTCTRL", "RIGHTALT", "F12", "F11", "F10", "F9", "F8", "GRAVE",
 )
 
 DEFAULTS: dict[str, Any] = {
@@ -70,7 +70,7 @@ DEFAULTS: dict[str, Any] = {
         "prompt": "",
     },
     "hotkey": {
-        "key": "F24",
+        "key": "F12",
         "mode": "hold",  # hold=按住说话 | toggle=按一下开始、再按一下结束
     },
     "recording": {
@@ -124,7 +124,7 @@ def normalize_config(data: Any) -> dict[str, Any]:
     if cfg.get("hotkey", {}).get("mode") not in ("hold", "toggle"):
         cfg["hotkey"]["mode"] = "hold"
     if cfg.get("hotkey", {}).get("key") not in HOTKEY_CHOICES:
-        cfg["hotkey"]["key"] = "F24"
+        cfg["hotkey"]["key"] = "F12"
     if cfg.get("clipboard", {}).get("backend") not in (
         "auto", "klipper", "wl-copy", "xclip", "xsel", "fake", "none",
     ):

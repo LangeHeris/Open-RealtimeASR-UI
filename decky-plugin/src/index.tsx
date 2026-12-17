@@ -607,7 +607,7 @@ function Content() {
           <div style={{ fontSize: 11, opacity: 0.75, lineHeight: 1.5 }}>
             游戏模式无 Klipper：默认 auto 在桌面模式走 Klipper；游戏模式需把静态
             wl-copy（或 xclip）放到插件 bin/ 目录，或使用外接键盘触发键。Deck 手柄请在
-            Steam 控制器布局里把组合键映射成 F24。
+            Steam 控制器布局里把组合键映射成所选触发键（默认 F12）。
           </div>
         </PanelSectionRow>
       </PanelSection>
