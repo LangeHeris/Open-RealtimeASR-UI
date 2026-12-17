@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# 仓库根 .gitignore 忽略了 dist/；插件需要提交构建好的前端入口供 Deck 侧载直接使用
+!dist/
+!dist/index.js
+!dist/index.js.map
