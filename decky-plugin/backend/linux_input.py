@@ -46,6 +46,94 @@ def resolve_key(name: str) -> int:
     return KEY_CODES[key]
 
 
+# ---- Steam Deck 内置手柄（hidraw 原始报告） ----
+# 报告格式见 Linux drivers/hid/hid-steam.c 的 Steam Deck 0x09 输入报告：
+# 64 字节，byte0=0x01，byte1=0x00，byte2=0x09，按钮位图在 byte8..15（u64 小端）。
+# 按键位与 SDL SteamDeck HIDAPI 的定义一致。
+DECK_REPORT_SIZE = 64
+DECK_REPORT_TYPE = 0x09
+DECK_HID_ID = "0003:000028DE:00001205"  # Valve Steam Deck Controller
+
+DECK_BUTTON_BITS: dict[str, int] = {
+    "DECK_R1": 2,            # 8.2 右肩键
+    "DECK_L1": 3,            # 8.3 左肩键
+    "DECK_L5": 15,           # 9.7 左下背键
+    "DECK_R5": 16,           # 10.0 右下背键
+    "DECK_LPAD_CLICK": 17,   # 10.1 左触摸板按下
+    "DECK_RPAD_CLICK": 18,   # 10.2 右触摸板按下
+    "DECK_LPAD_TOUCH": 19,   # 10.3 左触摸板触摸
+    "DECK_RPAD_TOUCH": 20,   # 10.4 右触摸板触摸
+    "DECK_L4": 41,           # 13.1 左上背键
+    "DECK_R4": 42,           # 13.2 右上背键
+}
+
+
+def is_deck_control(name: str) -> bool:
+    return str(name or "").strip().upper() in DECK_BUTTON_BITS
+
+
+def parse_deck_controls(spec: str) -> list[str]:
+    """解析单个或 '+' 连接的组合键（如 DECK_L4+DECK_R4），返回去重后的按键名列表。"""
+    keys: list[str] = []
+    for raw in str(spec or "").split("+"):
+        key = raw.strip().upper()
+        if not key:
+            continue
+        if key not in DECK_BUTTON_BITS:
+            raise ValueError(f"不支持的 Deck 手柄按键：{raw!r}")
+        if key not in keys:
+            keys.append(key)
+    if not keys:
+        raise ValueError("热键为空")
+    return keys
+
+
+def is_deck_hotkey(spec: str) -> bool:
+    """是否为合法的单个/组合 Deck 手柄热键。"""
+    try:
+        parse_deck_controls(spec)
+        return True
+    except ValueError:
+        return False
+
+
+def resolve_deck_control(name: str) -> int:
+    """Deck 手柄按键名 -> 按钮位图 bit 序号；未知名称抛 ValueError。"""
+    key = str(name or "").strip().upper()
+    if key not in DECK_BUTTON_BITS:
+        raise ValueError(f"不支持的 Deck 手柄按键：{name!r}")
+    return DECK_BUTTON_BITS[key]
+
+
+def parse_deck_report(data: bytes) -> Optional[int]:
+    """解析 Steam Deck 手柄原始 HID 报告，返回按钮位图；不是 0x09 输入报告时返回 None。"""
+    if (
+        len(data) < DECK_REPORT_SIZE
+        or data[0] != 0x01
+        or data[1] != 0x00
+        or data[2] != DECK_REPORT_TYPE
+    ):
+        return None
+    return int.from_bytes(data[8:16], "little")
+
+
+def find_deck_hidraw_devices() -> list[str]:
+    """返回 Steam Deck 内置手柄对应的 /dev/hidraw*（含键鼠接口，由报告类型过滤）。"""
+    found: list[str] = []
+    for sys_dir in sorted(glob.glob("/sys/class/hidraw/hidraw*")):
+        try:
+            with open(os.path.join(sys_dir, "device", "uevent"), "r", encoding="utf-8") as fh:
+                uevent = fh.read().upper()
+        except OSError:
+            continue
+        if f"HID_ID={DECK_HID_ID}" not in uevent:
+            continue
+        path = os.path.join("/dev", os.path.basename(sys_dir))
+        if os.path.exists(path):
+            found.append(path)
+    return found
+
+
 class InputEvent(Structure):
     """struct input_event（64 位 Linux：timeval 两个 long，共 24 字节）。"""
     _fields_ = [
@@ -286,6 +374,153 @@ def _device_name_copy(fd: int) -> str:
         return ""
 
 
+class DeckButtonListener:
+    """监听 Steam Deck 内置手柄的单个背键/肩键/触摸板状态。
+
+    直接读取 /dev/hidraw* 的 0x09 原始输入报告，与 Steam Input 并存（hidraw 支持多读者），
+    不依赖 Steam 控制器布局映射。每 1 秒重扫设备，休眠/控制器重枚举后自动恢复。
+    """
+
+    def __init__(
+        self,
+        control_name: str,
+        on_press: Callable[[], None],
+        on_release: Callable[[], None],
+        rescan_seconds: float = 1.0,
+    ) -> None:
+        self.keys = parse_deck_controls(control_name)
+        self.control_name = "+".join(self.keys)
+        self._mask = 0
+        for key in self.keys:
+            self._mask |= 1 << resolve_deck_control(key)
+        self._on_press = on_press
+        self._on_release = on_release
+        self._rescan_seconds = rescan_seconds
+        self._stop = threading.Event()
+        self._thread: Optional[threading.Thread] = None
+        self._pressed = False
+
+    def start(self) -> None:
+        if self._thread is not None and self._thread.is_alive():
+            return
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._run, name="ori-deck-deck-hotkey", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread is not None:
+            self._thread.join(timeout=2.0)
+            self._thread = None
+
+    def _apply_buttons(self, buttons: int) -> None:
+        self._set_pressed((buttons & self._mask) == self._mask)
+
+    def _set_pressed(self, pressed: bool) -> None:
+        if pressed == self._pressed:
+            return
+        self._pressed = pressed
+        self._safe_call(self._on_press if pressed else self._on_release)
+
+    def _run(self) -> None:
+        sel = selectors.DefaultSelector()
+        devices: dict[int, str] = {}
+        states: dict[int, bool] = {}
+        last_scan = 0.0
+        try:
+            while not self._stop.is_set():
+                now = time.monotonic()
+                if now - last_scan >= self._rescan_seconds:
+                    last_scan = now
+                    self._rescan(sel, devices, states)
+                if not devices:
+                    self._stop.wait(0.2)
+                    continue
+                for key, _ in sel.select(timeout=0.25):
+                    fd = key.fd
+                    try:
+                        data = os.read(fd, DECK_REPORT_SIZE)
+                    except BlockingIOError:
+                        continue
+                    except OSError:
+                        data = b""
+                    if not data:
+                        self._remove(sel, devices, states, fd)
+                        continue
+                    buttons = parse_deck_report(data)
+                    if buttons is None:
+                        continue
+                    states[fd] = (buttons & self._mask) == self._mask
+                    self._set_pressed(any(states.values()))
+        except Exception:
+            logger.exception("Steam Deck 手柄热键监听异常退出")
+        finally:
+            for fd in list(devices):
+                try:
+                    sel.unregister(fd)
+                except Exception:
+                    pass
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+            sel.close()
+
+    def _rescan(self, sel: selectors.BaseSelector, devices: dict[int, str],
+                states: dict[int, bool]) -> None:
+        wanted = set(find_deck_hidraw_devices())
+        for fd, path in list(devices.items()):
+            if path not in wanted:
+                self._remove(sel, devices, states, fd)
+        have_paths = set(devices.values())
+        for path in sorted(wanted - have_paths):
+            try:
+                fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+            except OSError:
+                continue
+            try:
+                sel.register(fd, selectors.EVENT_READ)
+            except Exception:
+                os.close(fd)
+                continue
+            devices[fd] = path
+            states[fd] = False
+            logger.info("Steam Deck 手柄监听设备：%s", path)
+
+    def _remove(self, sel: selectors.BaseSelector, devices: dict[int, str],
+                states: dict[int, bool], fd: int) -> None:
+        devices.pop(fd, None)
+        states.pop(fd, None)
+        try:
+            sel.unregister(fd)
+        except Exception:
+            pass
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        self._set_pressed(any(states.values()))
+
+    @staticmethod
+    def _safe_call(cb: Callable[[], None]) -> None:
+        try:
+            cb()
+        except Exception:
+            logger.exception("Steam Deck 手柄热键回调异常")
+
+
+def create_hotkey_listener(
+    key_name: str,
+    on_press: Callable[[], None],
+    on_release: Callable[[], None],
+    rescan_seconds: float = 1.0,
+) -> HotkeyListener | DeckButtonListener:
+    """Deck 手柄按键/组合键走 hidraw 监听，其他名称沿用 evdev 键盘热键。"""
+    if is_deck_hotkey(key_name):
+        return DeckButtonListener(key_name, on_press, on_release, rescan_seconds)
+    return HotkeyListener(key_name, on_press, on_release, rescan_seconds)
+
+
 class VirtualKeyboard:
     """/dev/uinput 虚拟键盘：仅注册 Ctrl 与 V，用于一次 Ctrl+V 粘贴。"""
 
@@ -369,8 +604,11 @@ class VirtualKeyboard:
 
 
 __all__ = [
-    "EV_KEY", "EV_SYN", "HotkeyListener", "InputEvent", "KEY_CODES",
+    "DECK_BUTTON_BITS", "DECK_HID_ID", "DECK_REPORT_SIZE", "DECK_REPORT_TYPE",
+    "DeckButtonListener", "EV_KEY", "EV_SYN", "HotkeyListener", "InputEvent", "KEY_CODES",
     "KEY_LEFTCTRL", "KEY_V", "UinputSetup", "UI_DEV_CREATE", "UI_DEV_DESTROY",
     "UI_DEV_SETUP", "UI_SET_EVBIT", "UI_SET_KEYBIT", "VirtualKeyboard",
-    "find_key_devices", "resolve_key",
+    "create_hotkey_listener", "find_deck_hidraw_devices", "find_key_devices",
+    "is_deck_control", "is_deck_hotkey", "parse_deck_controls", "parse_deck_report",
+    "resolve_deck_control", "resolve_key",
 ]

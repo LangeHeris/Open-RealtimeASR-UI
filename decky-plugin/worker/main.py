@@ -54,6 +54,7 @@ class WorkerSession:
         self._last_voice = time.monotonic()
         self._started_at = time.monotonic()
         self._fb_cfg: dict[str, Any] = {"sound": True, "notify": True}
+        self._notify_id: int = 0
         self._cfg_loaded = False
 
     # ---- 反馈（提示音/通知） ----
@@ -68,11 +69,23 @@ class WorkerSession:
             logger.debug("提示音播放异常", exc_info=True)
 
     def _notify(self, title: str, body: str) -> None:
+        self._notify_replace(title, body, timeout_ms=8000)
+
+    def _notify_replace(self, title: str, body: str, *,
+                        timeout_ms: int = 8000, critical: bool = False) -> None:
+        """发通知并复用同一通知 ID，避免录音中/识别中/结果提示堆叠。"""
         if not bool(self._fb_cfg.get("notify", True)):
             return
         try:
-            from worker.feedback import notify
-            notify(title, body)
+            from worker.feedback import close_notification, notify_tracked
+            if self._notify_id:
+                close_notification(self._notify_id)
+            nid = notify_tracked(
+                title, body, timeout_ms=timeout_ms,
+                replaces_id=0, critical=critical,
+            )
+            if nid:
+                self._notify_id = nid
         except Exception:
             logger.debug("通知发送异常", exc_info=True)
 
@@ -92,7 +105,7 @@ class WorkerSession:
         if payload.get("event") == "error" and self._cfg_loaded:
             msg = str(payload.get("message", "") or "识别出错")
             self._cue("error")
-            self._notify("ORI Deck 出错", msg[:120])
+            self._notify_replace("ORI Deck 出错", msg[:300], timeout_ms=12000)
 
     def _emit_state(self, state: str) -> None:
         self._emit({"event": "state", "state": state})
@@ -155,6 +168,7 @@ class WorkerSession:
         self._cfg_loaded = True
 
         self._emit_state("connecting")
+        self._notify_replace("ORI Deck", "正在连接识别服务…", timeout_ms=5000)
         try:
             if self.fake:
                 text = os.environ.get("ORI_DECK_FAKE_TEXT", "测试文本 hello")
@@ -185,6 +199,7 @@ class WorkerSession:
 
         # 连接期间用户已松手/取消
         if self._cancel.is_set():
+            self._notify_replace("ORI Deck", "已取消", timeout_ms=1500)
             self._emit({"event": "canceled"})
             return
 
@@ -193,6 +208,13 @@ class WorkerSession:
         rec_cfg = cfg.get("recording", {})
         auto_stop_s = float(rec_cfg.get("auto_stop_seconds", 10) or 0)
         max_session_s = float(rec_cfg.get("max_session_seconds", 60) or 0)
+        hk_mode = str(cfg.get("hotkey", {}).get("mode", "hold") or "hold")
+        self._notify_replace(
+            "正在录音",
+            "再按一次触发键结束" if hk_mode == "toggle" else "松开触发键结束",
+            timeout_ms=max(30000, int(max_session_s * 1000) + 5000),
+            critical=True,
+        )
         threshold = float(rec_cfg.get("energy_threshold", 500) or 0)
         self._last_voice = time.monotonic()
         self._started_at = self._last_voice
@@ -214,10 +236,12 @@ class WorkerSession:
             self._stop_capture()
 
         if self._cancel.is_set():
+            self._notify_replace("ORI Deck", "已取消", timeout_ms=1500)
             self._emit({"event": "canceled"})
             return
 
         self._emit_state("stopping")
+        self._notify_replace("ORI Deck", "正在识别…", timeout_ms=10000)
         try:
             engine.stop()
         except Exception:
@@ -238,6 +262,7 @@ class WorkerSession:
         llm_cfg = cfg.get("llm", {})
         if raw_text and bool(llm_cfg.get("enable", False)):
             self._emit_state("correcting")
+            self._notify_replace("ORI Deck", "正在修正文本…", timeout_ms=10000)
             from worker.llm import correct_text
             final_text, corrected, llm_err = correct_text(raw_text, llm_cfg)
             if llm_err:
@@ -262,13 +287,13 @@ class WorkerSession:
 
         if final_text and clipboard_ok:
             self._cue("done")
-            self._notify("ORI Deck 已粘贴", final_text[:120])
+            self._notify_replace("识别完成", final_text[:500], timeout_ms=12000)
         elif error:
             self._cue("error")
-            self._notify("ORI Deck 出错", error[:120])
+            self._notify_replace("ORI Deck 出错", error[:300], timeout_ms=12000)
         else:
             self._cue("done")
-            self._notify("ORI Deck", "没有识别到内容")
+            self._notify_replace("ORI Deck", "没有识别到内容", timeout_ms=6000)
 
         self._emit({
             "event": "done",

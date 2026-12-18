@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORI Deck 配置</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #101216;
+    --card: #181c23;
+    --card-2: #1f2530;
+    --line: #303846;
+    --text: #eef1f6;
+    --muted: #98a2b3;
+    --accent: #4f9cff;
+    --ok: #57c47a;
+    --err: #ff6b6b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans SC", sans-serif;
+    line-height: 1.5;
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 18px 14px 48px; }
+  header {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 12px; margin-bottom: 14px; flex-wrap: wrap;
+  }
+  h1 { font-size: 22px; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 10px; color: #dbe7ff; }
+  .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 14px; margin-bottom: 12px;
+  }
+  .grid { display: grid; grid-template-columns: 1fr; gap: 11px; }
+  .field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: #c7d0df; }
+  input[type="text"], input[type="password"], input[type="number"], select, textarea {
+    width: 100%; background: var(--card-2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 9px; padding: 10px 11px;
+    font-size: 15px; outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  .check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #c7d0df; }
+  .check input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .field-toggle { padding: 2px 0; }
+  button {
+    background: var(--accent); color: #07111f; border: 0; border-radius: 10px;
+    padding: 11px 16px; font-size: 15px; font-weight: 700; cursor: pointer;
+  }
+  button:disabled { opacity: 0.55; cursor: default; }
+  button.secondary { background: #2a3342; color: var(--text); font-weight: 500; padding: 8px 12px; font-size: 13px; }
+  .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
+  .msg { min-height: 22px; font-size: 13px; margin: 6px 0 10px; }
+  .msg.ok { color: var(--ok); }
+  .msg.err { color: var(--err); }
+  .hidden { display: none !important; }
+  .subgroup { display: grid; gap: 11px; margin-top: 4px; }
+  .gate {
+    max-width: 420px; margin: 12vh auto 0; padding: 20px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
+  }
+  .gate h1 { margin-bottom: 6px; }
+  .gate input { margin: 12px 0 10px; text-align: center; letter-spacing: 4px; font-size: 20px; }
+  .gate button { width: 100%; }
+  .footer {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin-top: 14px;
+  }
+  .footer button { min-width: 140px; }
+  .footer .hint { margin: 0; flex: 1; min-width: 220px; }
+</style>
+</head>
+<body>
+<div id="gate" class="gate hidden">
+  <h1>ORI Deck 配置</h1>
+  <p class="hint" style="margin-top:0">请输入 Deck 插件面板上显示的 6 位访问码。</p>
+  <input id="tokenInput" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="访问码">
+  <button id="gateBtn" type="button">进入配置</button>
+  <div id="gateMsg" class="msg err"></div>
+</div>
+
+<div id="app" class="wrap hidden">
+  <header>
+    <div>
+      <h1>ORI Deck 配置</h1>
+      <div class="sub" id="connState">局域网配置</div>
+    </div>
+    <div class="actions">
+      <label class="check"><input type="checkbox" id="showSecrets"> 显示密钥</label>
+      <button id="reloadBtn" class="secondary" type="button">重新读取</button>
+    </div>
+  </header>
+  <div id="msg" class="msg"></div>
+  <form id="form" autocomplete="off"></form>
+  <div class="footer">
+    <button id="saveBtn" type="button">保存配置</button>
+    <span class="hint">保存后下一次录音生效。仅建议在家庭局域网使用，不要在公共 Wi-Fi 暴露访问码。</span>
+  </div>
+</div>
+
+<script>
+(() => {
+  const ENGINE_LABELS = {
+    aliyun: "阿里云百炼",
+    tencent: "腾讯云",
+    volcengine: "火山引擎",
+    xfyun: "讯飞",
+  };
+  const ALIYUN_MODELS = [
+    { label: "大模型版 · Qwen Audio", data: "qwen-audio-3.0-asr-flash-streaming" },
+    { label: "通用引擎 · Paraformer v2", data: "paraformer-realtime-v2" },
+  ];
+  const TENCENT_MODELS = [
+    { label: "16k_zh_en_2.0", data: "16k_zh_en_2.0" },
+    { label: "16k_zh_en_speaker_2.0", data: "16k_zh_en_speaker_2.0" },
+    { label: "Hy-ASR", data: "Hy-ASR" },
+    { label: "16k_zh_en", data: "16k_zh_en" },
+    { label: "16k_multi_lang", data: "16k_multi_lang" },
+    { label: "16k_en_large", data: "16k_en_large" },
+    { label: "16k_zh", data: "16k_zh" },
+    { label: "16k_zh-TW", data: "16k_zh-TW" },
+    { label: "16k_zh_edu", data: "16k_zh_edu" },
+    { label: "16k_zh_medical", data: "16k_zh_medical" },
+    { label: "16k_yue", data: "16k_yue" },
+    { label: "16k_zh_dialect", data: "16k_zh_dialect" },
+  ];
+  const VOLC_RESOURCES = [
+    { label: "豆包大模型 2.0 · 按时长计费", data: "volc.seedasr.sauc.duration" },
+    { label: "豆包大模型 2.0 · 按并发计费", data: "volc.seedasr.sauc.concurrent" },
+    { label: "豆包大模型 1.0 · 按时长计费", data: "volc.bigasr.sauc.duration" },
+    { label: "豆包大模型 1.0 · 按并发计费", data: "volc.bigasr.sauc.concurrent" },
+  ];
+  const XFYUN_LANGS = [
+    { label: "中英 + 202 方言", data: "autodialect" },
+    { label: "37 语种（需工单开通）", data: "autominor" },
+  ];
+  const XFYUN_STD_LANGS = [
+    { label: "中文 / 中英混合", data: "cn" },
+    { label: "英文", data: "en" },
+  ];
+  const CLIPBOARD_BACKENDS = [
+    { label: "auto（自动）", data: "auto" },
+    { label: "klipper", data: "klipper" },
+    { label: "wl-copy", data: "wl-copy" },
+    { label: "gtk（Tkinter / GTK）", data: "gtk" },
+    { label: "xclip", data: "xclip" },
+    { label: "xsel", data: "xsel" },
+    { label: "none（不写剪贴板）", data: "none" },
+  ];
+
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  let token = params.get("token") || "";
+  let cfg = null;
+  let engines = ["aliyun", "tencent", "volcengine", "xfyun"];
+  let msgTimer = null;
+
+  try {
+    if (!token) token = localStorage.getItem("oriDeckToken") || "";
+  } catch (e) {}
+
+  const esc = (value) =>
+    String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[ch]));
+
+  function showMsg(text, isError) {
+    const el = $("msg");
+    el.textContent = text || "";
+    el.className = "msg " + (isError ? "err" : "ok");
+    if (msgTimer) clearTimeout(msgTimer);
+    if (text) {
+      msgTimer = setTimeout(() => {
+        el.textContent = "";
+        el.className = "msg";
+      }, 7000);
+    }
+  }
+
+  function showGate(message) {
+    $("app").classList.add("hidden");
+    $("gate").classList.remove("hidden");
+    $("gateMsg").textContent = message || "";
+    const input = $("tokenInput");
+    input.value = "";
+    setTimeout(() => input.focus(), 50);
+  }
+
+  function currentSection(section) {
+    return (cfg && cfg[section]) || {};
+  }
+
+  function inputField(section, key, label, opts) {
+    opts = opts || {};
+    const type = opts.type || "text";
+    const value = currentSection(section)[key] ?? "";
+    const cls = type === "password" ? "secret" : "";
+    return `<label class="field"><span>${esc(label)}</span>` +
+      `<input class="${cls}" data-sec="${esc(section)}" data-key="${esc(key)}" data-type="${esc(type)}" ` +
+      `type="${type === "number" ? "number" : type}" value="${esc(value)}" ` +
+      `${opts.placeholder ? `placeholder="${esc(opts.placeholder)}"` : ""}></label>`;
+  }
+
+  function toggleField(section, key, label) {
+    const checked = !!currentSection(section)[key];
+    return `<label class="check field-toggle">` +
+      `<input data-sec="${esc(section)}" data-key="${esc(key)}" data-type="bool" type="checkbox" ${checked ? "checked" : ""}>` +
+      `<span>${esc(label)}</span></label>`;
+  }
+
+  function selectField(section, key, label, options) {
+    const cur = String(currentSection(section)[key] ?? "");
+    let list = options.slice();
+    if (cur && !list.some((o) => String(o.data) === cur)) {
+      list = [{ label: `${cur}（当前配置）`, data: cur }].concat(list);
+    }
+    const optsHtml = list.map((o) =>
+      `<option value="${esc(o.data)}" ${String(o.data) === cur ? "selected" : ""}>${esc(o.label)}</option>`
+    ).join("");
+    return `<label class="field"><span>${esc(label)}</span>` +
+      `<select data-sec="${esc(section)}" data-key="${esc(key)}" data-type="string">${optsHtml}</select></label>`;
+  }
+
+  function render() {
+    const engine = cfg.engine || "aliyun";
+    const engineOptions = engines.map((e) => ({ label: ENGINE_LABELS[e] || e, data: e }));
+    const engineOptionsHtml = engineOptions.map((o) =>
+      `<option value="${esc(o.data)}" ${o.data === engine ? "selected" : ""}>${esc(o.label)}</option>`
+    ).join("");
+
+    $("form").innerHTML = `
+      <section class="card">
+        <h2>当前引擎</h2>
+        <div class="grid">
+          <label class="field"><span>识别引擎</span>
+            <select id="engineSelect">${engineOptionsHtml}</select>
+          </label>
+        </div>
+        <p class="hint">在手机上切换引擎后，点最下方“保存配置”生效。</p>
+      </section>
+
+      <section class="card engine-section" data-engine="aliyun">
+        <h2>阿里云百炼</h2>
+        <div class="grid">
+          ${inputField("aliyun", "api_key", "百炼 API Key", { type: "password" })}
+          ${selectField("aliyun", "model", "模型", ALIYUN_MODELS)}
+          ${toggleField("aliyun", "disfluency_removal", "过滤语气词")}
+          ${inputField("aliyun", "max_sentence_silence", "断句静音阈值 (ms)", { type: "number" })}
+          ${inputField("aliyun", "vocabulary_id", "热词列表 ID（可选）")}
+          ${inputField("aliyun", "language_hints", "语种提示（如 zh，留空自动）")}
+        </div>
+      </section>
+
+      <section class="card engine-section" data-engine="tencent">
+        <h2>腾讯云</h2>
+        <div class="grid">
+          ${inputField("tencent", "app_id", "AppID")}
+          ${inputField("tencent", "secret_id", "SecretId", { type: "password" })}
+          ${inputField("tencent", "secret_key", "SecretKey", { type: "password" })}
+          ${selectField("tencent", "engine_model_type", "模型", TENCENT_MODELS)}
+          ${inputField("tencent", "filter_punc", "标点过滤（1 开 / 0 关）", { type: "number" })}
+          ${inputField("tencent", "convert_num_mode", "数字转换（1 开 / 0 关）", { type: "number" })}
+          ${inputField("tencent", "filter_dirty", "脏词过滤（1 开 / 0 关）", { type: "number" })}
+          ${inputField("tencent", "filter_modal", "语气词过滤（0-2）", { type: "number" })}
+          ${inputField("tencent", "hotword_id", "热词表 ID（可选）")}
+          ${inputField("tencent", "customization_id", "自学习模型 ID（可选）")}
+        </div>
+      </section>
+
+      <section class="card engine-section" data-engine="volcengine">
+        <h2>火山引擎</h2>
+        <div class="grid">
+          ${inputField("volcengine", "api_key", "新版 API Key", { type: "password" })}
+          ${inputField("volcengine", "app_id", "旧版 AppID（可选）")}
+          ${inputField("volcengine", "access_token", "旧版 Access Token（可选）", { type: "password" })}
+          ${selectField("volcengine", "resource_id", "模型与计费", VOLC_RESOURCES)}
+          ${toggleField("volcengine", "enable_ddc", "语义顺滑（去语气词/重复词）")}
+          ${toggleField("volcengine", "enable_nonstream", "二遍识别（静音后出更准结果）")}
+        </div>
+        <p class="hint">新版单密钥填 API Key；旧版双密钥填 AppID + Access Token，二选一即可。</p>
+      </section>
+
+      <section class="card engine-section" data-engine="xfyun">
+        <h2>讯飞</h2>
+        <div class="grid">
+          ${selectField("xfyun", "edition", "版本", [
+            { label: "大模型版（实时语音转写大模型）", data: "llm" },
+            { label: "标准版（实时语音转写）", data: "std" },
+          ])}
+          <div class="subgroup" data-xf-edition="llm">
+            ${inputField("xfyun", "app_id", "AppID（大模型版）")}
+            ${inputField("xfyun", "api_key", "APIKey（大模型版）", { type: "password" })}
+            ${inputField("xfyun", "api_secret", "APISecret（大模型版）", { type: "password" })}
+            ${selectField("xfyun", "lang", "语种（大模型版）", XFYUN_LANGS)}
+            ${toggleField("xfyun", "filter_modal", "过滤语气词（大模型版）")}
+          </div>
+          <div class="subgroup" data-xf-edition="std">
+            ${inputField("xfyun", "std_app_id", "AppID（标准版）")}
+            ${inputField("xfyun", "std_api_key", "APIKey（标准版）", { type: "password" })}
+            ${selectField("xfyun", "std_lang", "语种（标准版）", XFYUN_STD_LANGS)}
+            ${inputField("xfyun", "pd", "垂直领域（court/edu/finance/medical/tech，留空通用）")}
+            ${toggleField("xfyun", "std_punc", "过滤标点（标准版）")}
+            ${toggleField("xfyun", "std_filter_modal", "过滤语气词（标准版）")}
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>LLM 文本修正</h2>
+        <div class="grid">
+          ${toggleField("llm", "enable", "启用 LLM 修正（粘贴前处理）")}
+          ${inputField("llm", "base_url", "接口地址 base_url")}
+          ${inputField("llm", "api_key", "API Key", { type: "password" })}
+          ${inputField("llm", "model", "模型")}
+          ${inputField("llm", "timeout_ms", "超时 (ms)", { type: "number" })}
+          ${inputField("llm", "prompt", "修正提示词（留空使用内置；用 {text} 占位）")}
+        </div>
+      </section>
+
+      <section class="card">
+        <h2>录音与提示</h2>
+        <div class="grid">
+          ${inputField("recording", "auto_stop_seconds", "静音自动结束 (秒)", { type: "number" })}
+          ${inputField("recording", "max_session_seconds", "最长录音 (秒)", { type: "number" })}
+          ${inputField("recording", "energy_threshold", "语音能量阈值", { type: "number" })}
+          ${selectField("clipboard", "backend", "剪贴板写入方式", CLIPBOARD_BACKENDS)}
+          ${toggleField("feedback", "sound", "提示音（开始/完成/出错）")}
+          ${toggleField("feedback", "notify", "状态通知")}
+        </div>
+        <p class="hint">触发键（Deck 手柄按键/组合键）请在 Deck 的 QAM 面板里设置，网页不会修改它。</p>
+      </section>
+    `;
+
+    const engineSel = $("engineSelect");
+    engineSel.addEventListener("change", () => {
+      cfg.engine = engineSel.value;
+      updateVisibility();
+    });
+    $("form").querySelectorAll("select[data-sec='xfyun'][data-key='edition']").forEach((sel) => {
+      sel.addEventListener("change", updateVisibility);
+    });
+    if ($("showSecrets").checked) {
+      document.querySelectorAll("input.secret").forEach((el) => { el.type = "text"; });
+    }
+    updateVisibility();
+  }
+
+  function updateVisibility() {
+    const engineSel = $("engineSelect");
+    const engine = (engineSel && engineSel.value) || (cfg && cfg.engine) || "aliyun";
+    document.querySelectorAll(".engine-section").forEach((sec) => {
+      sec.classList.toggle("hidden", sec.dataset.engine !== engine);
+    });
+    const edSel = document.querySelector("select[data-sec='xfyun'][data-key='edition']");
+    const edition = edSel ? edSel.value : ((cfg && cfg.xfyun && cfg.xfyun.edition) || "llm");
+    document.querySelectorAll("[data-xf-edition]").forEach((el) => {
+      el.classList.toggle("hidden", el.dataset.xfEdition !== edition);
+    });
+  }
+
+  async function api(path, options) {
+    const sep = path.includes("?") ? "&" : "?";
+    const url = path + sep + "token=" + encodeURIComponent(token);
+    const res = await fetch(url, options || {});
+    let data = {};
+    try { data = await res.json(); } catch (e) {}
+    if (!res.ok) {
+      const err = new Error(data.message || `HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+    return data;
+  }
+
+  async function loadConfig(showOk) {
+    try {
+      const data = await api("/api/config");
+      cfg = data.config;
+      engines = data.engines || engines;
+      try { localStorage.setItem("oriDeckToken", token); } catch (e) {}
+      if (params.has("token")) {
+        try { history.replaceState(null, "", location.pathname); } catch (e) {}
+      }
+      $("gate").classList.add("hidden");
+      $("app").classList.remove("hidden");
+      $("connState").textContent = "已连接 · " + location.host;
+      render();
+      if (showOk) showMsg("已重新读取配置", false);
+    } catch (e) {
+      if (e.status === 401) {
+        try { localStorage.removeItem("oriDeckToken"); } catch (err) {}
+        showGate("访问码无效，请重新输入");
+      } else if ($("app").classList.contains("hidden")) {
+        showGate("连接失败：" + e.message);
+      } else {
+        showMsg("读取配置失败：" + e.message, true);
+      }
+    }
+  }
+
+  async function saveConfig() {
+    if (!cfg) return;
+    const next = JSON.parse(JSON.stringify(cfg));
+    const engineSel = $("engineSelect");
+    if (engineSel) next.engine = engineSel.value;
+    document.querySelectorAll("#form [data-sec][data-key]").forEach((el) => {
+      const sec = el.dataset.sec;
+      const key = el.dataset.key;
+      const type = el.dataset.type;
+      if (!next[sec]) next[sec] = {};
+      if (type === "bool") {
+        next[sec][key] = !!el.checked;
+      } else if (type === "number") {
+        const num = Number(el.value);
+        next[sec][key] = Number.isFinite(num) ? num : 0;
+      } else {
+        next[sec][key] = el.value;
+      }
+    });
+    const btn = $("saveBtn");
+    btn.disabled = true;
+    btn.textContent = "正在保存…";
+    try {
+      const data = await api("/api/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(next),
+      });
+      cfg = data.config || next;
+      render();
+      showMsg(data.message || "已保存", false);
+    } catch (e) {
+      if (e.status === 401) {
+        showGate("访问码已失效，请重新输入");
+      } else {
+        showMsg("保存失败：" + e.message, true);
+      }
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "保存配置";
+    }
+  }
+
+  $("gateBtn").addEventListener("click", () => {
+    const value = $("tokenInput").value.trim().toUpperCase();
+    if (!value) {
+      $("gateMsg").textContent = "请输入访问码";
+      return;
+    }
+    token = value;
+    $("gateMsg").textContent = "";
+    loadConfig();
+  });
+  $("tokenInput").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") $("gateBtn").click();
+  });
+  $("reloadBtn").addEventListener("click", () => loadConfig(true));
+  $("saveBtn").addEventListener("click", saveConfig);
+  $("showSecrets").addEventListener("change", () => {
+    const show = $("showSecrets").checked;
+    document.querySelectorAll("input.secret").forEach((el) => {
+      el.type = show ? "text" : "password";
+    });
+  });
+
+  if (token) {
+    loadConfig();
+  } else {
+    showGate("");
+  }
+})();
+</script>
+</body>
+</html>

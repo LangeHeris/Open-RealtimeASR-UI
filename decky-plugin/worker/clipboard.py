@@ -7,8 +7,11 @@ from __future__ import annotations
 
 import glob
 import os
+import select
 import shutil
 import subprocess
+import threading
+import time
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Optional
@@ -80,6 +83,93 @@ def _run(cmd: list[str], *, input_text: Optional[str], env: dict[str, str],
         return False, str(exc)
 
 
+_gtk_owner_proc: Optional[subprocess.Popen] = None
+_gtk_owner_lock = threading.Lock()
+
+
+def _run_gtk_clipboard(
+    text: str, env: dict[str, str], plugin_dir: Optional[str] = None, timeout: float = 3.0,
+) -> tuple[bool, str]:
+    """用系统 Python + GTK 设置 X11 剪贴板，并让持有进程后台保活一段时间。"""
+    global _gtk_owner_proc
+    owner = (Path(plugin_dir) / "worker" / "clipboard_owner.py"
+             if plugin_dir else Path(__file__).resolve().parent / "clipboard_owner.py")
+    if not owner.is_file():
+        return False, "找不到 clipboard_owner.py"
+    py = "/usr/bin/python3" if os.path.exists("/usr/bin/python3") else shutil.which(
+        "python3", path=env.get("PATH"))
+    if not py:
+        return False, "未找到系统 python3"
+    display = env.get("DISPLAY") or discover_x11_display(env)
+    if not display:
+        return False, "无 X11 DISPLAY"
+    xenv = dict(env)
+    xenv["DISPLAY"] = display
+    cmd = [py, str(owner), "--display", display, "--ttl", "60"]
+    try:
+        proc = subprocess.Popen(
+            cmd,
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            env=xenv,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            start_new_session=True,
+        )
+    except Exception as exc:
+        return False, str(exc)
+    try:
+        assert proc.stdin is not None
+        proc.stdin.write(text)
+        proc.stdin.close()
+    except Exception as exc:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        return False, str(exc)
+    ready = False
+    deadline = time.monotonic() + timeout
+    try:
+        while time.monotonic() < deadline:
+            if proc.poll() is not None:
+                break
+            r, _, _ = select.select([proc.stdout], [], [], 0.1)
+            if not r:
+                continue
+            line = proc.stdout.readline() if proc.stdout is not None else ""
+            if line.strip() == "READY":
+                ready = True
+                break
+            if not line:
+                break
+    except Exception:
+        ready = False
+    if not ready:
+        err = ""
+        try:
+            err = (proc.stderr.read() if proc.stderr is not None else "").strip()[:300]
+        except Exception:
+            pass
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        return False, err or "GTK 剪贴板未就绪"
+    with _gtk_owner_lock:
+        old = _gtk_owner_proc
+        _gtk_owner_proc = proc
+    if old is not None and old.poll() is None:
+        try:
+            old.terminate()
+        except Exception:
+            pass
+    threading.Thread(target=proc.wait, name="ori-deck-clipboard-owner", daemon=True).start()
+    return True, ""
+
+
 def set_clipboard(
     text: str,
     backend: str = "auto",
@@ -87,8 +177,9 @@ def set_clipboard(
     env: Optional[dict[str, str]] = None,
     plugin_dir: Optional[str] = None,
     runner: Callable[..., tuple[bool, str]] = _run,
+    gtk_runner: Callable[..., tuple[bool, str]] = _run_gtk_clipboard,
 ) -> ClipboardResult:
-    """把文本写入剪贴板。backend=auto 依次尝试 Klipper / wl-copy / xclip / xsel。"""
+    """把文本写入剪贴板。backend=auto 依次尝试 Klipper / wl-copy / gtk / xclip / xsel。"""
     env = dict(os.environ if env is None else env)
     if not text:
         return ClipboardResult(False, backend, "empty text")
@@ -97,7 +188,7 @@ def set_clipboard(
     if backend == "none":
         return ClipboardResult(False, "none", "clipboard.backend=none")
 
-    order = ["klipper", "wl-copy", "xclip", "xsel"] if backend == "auto" else [backend]
+    order = ["klipper", "wl-copy", "gtk", "xclip", "xsel"] if backend == "auto" else [backend]
     errors: list[str] = []
     path = env.get("PATH", "")
     for name in order:
@@ -127,6 +218,15 @@ def set_clipboard(
             if ok:
                 return ClipboardResult(True, "wl-copy")
             errors.append(f"wl-copy: {err or '调用失败'}")
+        elif name == "gtk":
+            xenv = dict(env)
+            display = discover_x11_display(xenv)
+            if display:
+                xenv["DISPLAY"] = display
+            ok, err = gtk_runner(text, xenv, plugin_dir, timeout=3.0)
+            if ok:
+                return ClipboardResult(True, "gtk")
+            errors.append(f"gtk: {err or '调用失败'}")
         elif name == "xclip":
             exe = _find_bin("xclip", plugin_dir, path)
             if not exe:

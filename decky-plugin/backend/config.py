@@ -11,11 +11,31 @@ from typing import Any
 
 ENGINES = ("aliyun", "tencent", "volcengine", "xfyun")
 
-# 与 linux_input.KEY_CODES 保持一致的可选热键（QAM 下拉项）。默认 F12：实体键盘有、Steam Input 也好映射。
+# Steam Deck 内置手柄按键（QAM 下拉项）：背键 / 肩键 / 触摸板，与 linux_input.DECK_BUTTON_BITS 保持一致。
+# 热键配置支持用 '+' 连接多个按键组成组合键（如 "DECK_L4+DECK_R4"）。
+DEFAULT_HOTKEY = "DECK_L4"
 HOTKEY_CHOICES = (
-    "F12", "F11", "F10", "F9", "F8", "RIGHTCTRL", "RIGHTALT", "GRAVE",
-    "F24", "F23", "F22", "F21", "F20", "F19", "F18", "F17", "F16", "F15", "F14", "F13",
+    "DECK_L4", "DECK_L5", "DECK_R4", "DECK_R5",
+    "DECK_L1", "DECK_R1",
+    "DECK_LPAD_CLICK", "DECK_RPAD_CLICK",
+    "DECK_LPAD_TOUCH", "DECK_RPAD_TOUCH",
 )
+
+
+def normalize_hotkey_key(value: Any) -> str:
+    """校验单个或 '+' 组合键，去重并统一大写；非法值回退默认热键。"""
+    if not isinstance(value, str):
+        return DEFAULT_HOTKEY
+    keys: list[str] = []
+    for raw in value.split("+"):
+        key = raw.strip().upper()
+        if not key:
+            continue
+        if key not in HOTKEY_CHOICES:
+            return DEFAULT_HOTKEY
+        if key not in keys:
+            keys.append(key)
+    return "+".join(keys) if keys else DEFAULT_HOTKEY
 
 DEFAULTS: dict[str, Any] = {
     "engine": "aliyun",
@@ -70,7 +90,7 @@ DEFAULTS: dict[str, Any] = {
         "prompt": "",
     },
     "hotkey": {
-        "key": "F12",
+        "key": DEFAULT_HOTKEY,
         "mode": "hold",  # hold=按住说话 | toggle=按一下开始、再按一下结束
     },
     "recording": {
@@ -79,7 +99,7 @@ DEFAULTS: dict[str, Any] = {
         "energy_threshold": 500,
     },
     "clipboard": {
-        "backend": "auto",  # auto | klipper | wl-copy | xclip | xsel | fake | none
+        "backend": "auto",  # auto | klipper | wl-copy | gtk | xclip | xsel | fake | none
     },
     "feedback": {
         "sound": True,   # 开始/完成/出错提示音（pw-play/paplay）
@@ -127,10 +147,9 @@ def normalize_config(data: Any) -> dict[str, Any]:
         cfg["engine"] = DEFAULTS["engine"]
     if cfg.get("hotkey", {}).get("mode") not in ("hold", "toggle"):
         cfg["hotkey"]["mode"] = "hold"
-    if cfg.get("hotkey", {}).get("key") not in HOTKEY_CHOICES:
-        cfg["hotkey"]["key"] = "F12"
+    cfg["hotkey"]["key"] = normalize_hotkey_key(cfg.get("hotkey", {}).get("key"))
     if cfg.get("clipboard", {}).get("backend") not in (
-        "auto", "klipper", "wl-copy", "xclip", "xsel", "fake", "none",
+        "auto", "klipper", "wl-copy", "gtk", "xclip", "xsel", "fake", "none",
     ):
         cfg["clipboard"]["backend"] = "auto"
     rec = cfg["recording"]
@@ -241,7 +260,7 @@ def resolve_deck_uid_gid(env: dict[str, str] | None = None) -> tuple[int | None,
 
 
 __all__ = [
-    "DEFAULTS", "ENGINES", "HOTKEY_CHOICES", "config_path", "engine_missing_fields",
-    "load_config", "normalize_config", "resolve_deck_uid_gid", "save_config",
-    "user_home",
+    "DEFAULT_HOTKEY", "DEFAULTS", "ENGINES", "HOTKEY_CHOICES", "config_path",
+    "engine_missing_fields", "load_config", "normalize_config", "normalize_hotkey_key",
+    "resolve_deck_uid_gid", "save_config", "user_home",
 ]

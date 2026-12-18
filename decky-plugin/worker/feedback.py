@@ -60,4 +60,71 @@ def notify(title: str, body: str, env: Optional[dict[str, str]] = None) -> bool:
     return True
 
 
-__all__ = ["notify", "play_cue"]
+def notify_tracked(
+    title: str,
+    body: str,
+    *,
+    timeout_ms: int = 8000,
+    replaces_id: int = 0,
+    critical: bool = False,
+    env: Optional[dict[str, str]] = None,
+) -> Optional[int]:
+    """发通知并返回通知 ID（用于后续替换/更新）；失败返回 None。"""
+    env = env or os.environ
+    exe = shutil.which("notify-send", path=env.get("PATH"))
+    if not exe:
+        return None
+    cmd = [exe, "-a", "ORI Deck", "-p", "-t", str(max(500, int(timeout_ms)))]
+    if replaces_id:
+        cmd += ["-r", str(int(replaces_id))]
+    if critical:
+        cmd += ["-u", "critical"]
+    cmd += [title, body[:500]]
+    try:
+        proc = subprocess.run(
+            cmd,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=2.0,
+        )
+    except Exception:
+        logger.debug("notify-send 失败", exc_info=True)
+        return None
+    for line in (proc.stdout or "").splitlines():
+        line = line.strip()
+        if line.isdigit():
+            return int(line)
+    return None
+
+
+def close_notification(nid: int, env: Optional[dict[str, str]] = None) -> None:
+    """关闭指定通知（部分通知守护进程不支持 replace-id，需要显式关闭旧通知）。"""
+    if not nid:
+        return
+    env = env or os.environ
+    exe = shutil.which("gdbus", path=env.get("PATH"))
+    if not exe:
+        return
+    try:
+        subprocess.run(
+            [
+                exe, "call", "--session",
+                "--dest", "org.freedesktop.Notifications",
+                "--object-path", "/org/freedesktop/Notifications",
+                "--method", "org.freedesktop.Notifications.CloseNotification",
+                str(int(nid)),
+            ],
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=2.0,
+        )
+    except Exception:
+        logger.debug("关闭通知失败", exc_info=True)
+
+
+__all__ = ["close_notification", "notify", "notify_tracked", "play_cue"]
