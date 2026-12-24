@@ -186,54 +186,91 @@ class WorkerSession:
             return
 
         engine = self._engine
-        try:
-            engine.start()
-        except Exception as exc:
-            logger.exception("引擎启动失败")
-            try:
-                engine.stop()
-            except Exception:
-                pass
-            self._emit({"event": "error", "message": f"连接识别服务失败：{exc}"})
-            return
-
-        # 连接期间用户已松手/取消
-        if self._cancel.is_set():
-            self._notify_replace("ORI Deck", "已取消", timeout_ms=1500)
-            self._emit({"event": "canceled"})
-            return
-
-        self._emit_state("listening")
-        self._cue("start")
         rec_cfg = cfg.get("recording", {})
         auto_stop_s = float(rec_cfg.get("auto_stop_seconds", 10) or 0)
         max_session_s = float(rec_cfg.get("max_session_seconds", 60) or 0)
         hk_mode = str(cfg.get("hotkey", {}).get("mode", "hold") or "hold")
+        threshold = float(rec_cfg.get("energy_threshold", 500) or 0)
+        self._last_voice = time.monotonic()
+        self._started_at = self._last_voice
+        pending: list[Any] = []
+
+        # 先进入录音并启动采集：云端握手较慢时把开头语音缓存到 pending，
+        # 连接成功后再补发，避免用户按住后等几秒才真正开始录音。
+        self._emit_state("listening")
+        self._cue("start")
         self._notify_replace(
             "正在录音",
             "再按一次触发键结束" if hk_mode == "toggle" else "松开触发键结束",
             timeout_ms=max(30000, int(max_session_s * 1000) + 5000),
             critical=True,
         )
-        threshold = float(rec_cfg.get("energy_threshold", 500) or 0)
-        self._last_voice = time.monotonic()
-        self._started_at = self._last_voice
-        pending: list[Any] = []
 
-        try:
-            if self.fake:
+        if self.fake:
+            try:
+                engine.start()
+                if self._cancel.is_set():
+                    self._notify_replace("ORI Deck", "已取消", timeout_ms=1500)
+                    self._emit({"event": "canceled"})
+                    return
                 self._run_fake_loop(max_session_s)
+            except Exception as exc:
+                logger.exception("录音/识别循环异常")
+                with self._lock:
+                    if not self._fatal_error:
+                        self._fatal_error = f"录音/识别异常：{exc}"
+            finally:
+                self._stop_capture()
+        else:
+            def _capture_worker() -> None:
+                try:
+                    self._run_capture_loop(
+                        engine, cfg, auto_stop_s, max_session_s, threshold, pending,
+                    )
+                except Exception as exc:
+                    logger.exception("录音/识别循环异常")
+                    with self._lock:
+                        if not self._fatal_error:
+                            self._fatal_error = f"录音/识别异常：{exc}"
+                    self._stop.set()
+
+            capture_thread = threading.Thread(
+                target=_capture_worker, name="ori-deck-capture", daemon=True,
+            )
+            capture_thread.start()
+            try:
+                engine.start()
+            except Exception as exc:
+                logger.exception("引擎启动失败")
+                self._stop.set()
+                capture_thread.join(timeout=2.0)
+                try:
+                    engine.stop()
+                except Exception:
+                    pass
+                if self._cancel.is_set():
+                    self._notify_replace("ORI Deck", "已取消", timeout_ms=1500)
+                    self._emit({"event": "canceled"})
+                    return
+                self._emit({"event": "error", "message": f"连接识别服务失败：{exc}"})
+                return
+
+            if self._cancel.is_set():
+                self._stop.set()
+                capture_thread.join(timeout=1.0)
+                self._notify_replace("ORI Deck", "已取消", timeout_ms=1500)
+                self._emit({"event": "canceled"})
+                return
+
+            if self._stop.is_set():
+                # 用户在连接完成前已松手：把连接期间缓存的音频补发后再收尾
+                capture_thread.join(timeout=1.5)
+                if engine.is_connected() and pending:
+                    for buffered in pending:
+                        engine.send_audio(buffered)
+                    pending.clear()
             else:
-                self._run_capture_loop(
-                    engine, cfg, auto_stop_s, max_session_s, threshold, pending,
-                )
-        except Exception as exc:
-            logger.exception("录音/识别循环异常")
-            with self._lock:
-                if not self._fatal_error:
-                    self._fatal_error = f"录音/识别异常：{exc}"
-        finally:
-            self._stop_capture()
+                capture_thread.join()
 
         if self._cancel.is_set():
             self._notify_replace("ORI Deck", "已取消", timeout_ms=1500)

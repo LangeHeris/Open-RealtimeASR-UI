@@ -3,104 +3,245 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#171d25">
 <title>ORI Deck 配置</title>
 <style>
   :root {
     color-scheme: dark;
-    --bg: #101216;
-    --card: #181c23;
-    --card-2: #1f2530;
-    --line: #303846;
-    --text: #eef1f6;
-    --muted: #98a2b3;
-    --accent: #4f9cff;
-    --ok: #57c47a;
+    --bg: #171d25;
+    --panel: #20262e;
+    --panel-2: #151b22;
+    --line: #353d48;
+    --txt: #e6e9ed;
+    --txt-2: #9aa4b2;
+    --accent: #1a9fff;
+    --accent-hover: #3aadff;
+    --ok: #8bc53f;
     --err: #ff6b6b;
   }
-  * { box-sizing: border-box; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
   body {
-    margin: 0;
+    min-height: 100vh;
     background: var(--bg);
-    color: var(--text);
-    font-family: system-ui, -apple-system, "Segoe UI", "Noto Sans SC", sans-serif;
+    color: var(--txt);
+    font-family: "Motiva Sans", "Alibaba PuHuiTi", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+    font-size: 14px;
     line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
   }
-  .wrap { max-width: 760px; margin: 0 auto; padding: 18px 14px 48px; }
-  header {
-    display: flex; align-items: flex-start; justify-content: space-between;
-    gap: 12px; margin-bottom: 14px; flex-wrap: wrap;
+  .shell { max-width: 520px; margin: 0 auto; padding: 0 12px 92px; }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0 -12px 10px;
+    padding: 10px 12px;
+    background: rgba(23, 29, 37, .94);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
   }
-  h1 { font-size: 22px; margin: 0; }
-  h2 { font-size: 16px; margin: 0 0 10px; color: #dbe7ff; }
-  .sub { color: var(--muted); font-size: 12px; margin-top: 2px; }
-  .actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .card {
-    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
-    padding: 14px; margin-bottom: 12px;
+  .head-title { font-size: 17px; font-weight: 700; letter-spacing: .01em; }
+  .head-sub { display: flex; align-items: center; gap: 6px; margin-top: 1px; font-size: 11.5px; color: var(--txt-2); }
+  .dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--ok); }
+  .head-actions { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+  .check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--txt-2); cursor: pointer; user-select: none; white-space: nowrap; }
+  .check input { width: 15px; height: 15px; accent-color: var(--accent); }
+
+  .tabs {
+    display: flex;
+    gap: 3px;
+    padding: 3px;
+    margin-bottom: 10px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 10px;
   }
-  .grid { display: grid; grid-template-columns: 1fr; gap: 11px; }
-  .field { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: #c7d0df; }
+  .tab {
+    flex: 1;
+    background: transparent;
+    color: var(--txt-2);
+    border: 0;
+    border-radius: 7px;
+    padding: 7px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: background .15s, color .15s;
+  }
+  .tab:hover { color: var(--txt); background: rgba(255, 255, 255, .05); }
+  .tab.active { background: var(--accent); color: #fff; }
+  .tab.active:hover { background: var(--accent-hover); }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .section { padding: 14px; border-bottom: 1px solid var(--line); }
+  .section:last-child { border-bottom: 0; }
+  .section-title {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: 11px;
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--txt);
+  }
+  .section-title::before { content: ""; width: 3px; height: 14px; border-radius: 2px; background: var(--accent); }
+
+  .grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  .field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: var(--txt-2); }
+  .field > span { color: var(--txt-2); }
+
   input[type="text"], input[type="password"], input[type="number"], select, textarea {
-    width: 100%; background: var(--card-2); color: var(--text);
-    border: 1px solid var(--line); border-radius: 9px; padding: 10px 11px;
-    font-size: 15px; outline: none;
+    width: 100%;
+    background: var(--panel-2);
+    color: var(--txt);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-family: inherit;
+    outline: none;
+    transition: border-color .15s, box-shadow .15s;
   }
-  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
-  .check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: #c7d0df; }
-  .check input { width: 18px; height: 18px; accent-color: var(--accent); }
-  .field-toggle { padding: 2px 0; }
+  textarea { min-height: 120px; resize: vertical; line-height: 1.55; }
+  input:hover, select:hover, textarea:hover { border-color: #48525f; }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(26, 159, 255, .2); }
+  select {
+    appearance: none;
+    padding-right: 30px;
+    background-image:
+      linear-gradient(45deg, transparent 50%, var(--txt-2) 50%),
+      linear-gradient(135deg, var(--txt-2) 50%, transparent 50%);
+    background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+  }
+  select option { background: var(--panel); color: var(--txt); }
+
+  .check-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 13px;
+    color: var(--txt);
+    cursor: pointer;
+    user-select: none;
+  }
+  .check-row input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
+
   button {
-    background: var(--accent); color: #07111f; border: 0; border-radius: 10px;
-    padding: 11px 16px; font-size: 15px; font-weight: 700; cursor: pointer;
+    font-family: inherit;
+    cursor: pointer;
+    border: 0;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    background: var(--accent);
+    color: #fff;
+    transition: background .15s, transform .1s;
   }
-  button:disabled { opacity: 0.55; cursor: default; }
-  button.secondary { background: #2a3342; color: var(--text); font-weight: 500; padding: 8px 12px; font-size: 13px; }
-  .hint { color: var(--muted); font-size: 12px; margin: 8px 0 0; }
-  .msg { min-height: 22px; font-size: 13px; margin: 6px 0 10px; }
-  .msg.ok { color: var(--ok); }
-  .msg.err { color: var(--err); }
+  button:hover { background: var(--accent-hover); }
+  button:active { transform: translateY(1px); }
+  button:disabled { opacity: .5; cursor: default; }
+  button.ghost {
+    background: transparent;
+    color: var(--txt-2);
+    border: 1px solid var(--line);
+    padding: 5px 10px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+  button.ghost:hover { color: var(--txt); border-color: #48525f; background: rgba(255, 255, 255, .04); }
+
+  .hint { margin-top: 9px; font-size: 11.5px; line-height: 1.5; color: var(--txt-2); }
+  .subgroup { display: grid; gap: 10px; padding-top: 10px; border-top: 1px dashed var(--line); }
+  .row-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+  .msg { font-size: 12px; margin-bottom: 8px; }
+  .msg:not(:empty) { padding: 8px 11px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); }
+  .msg.ok { color: var(--ok); border-color: rgba(139, 197, 63, .35); }
+  .msg.err { color: var(--err); border-color: rgba(255, 107, 107, .35); }
   .hidden { display: none !important; }
-  .subgroup { display: grid; gap: 11px; margin-top: 4px; }
-  .gate {
-    max-width: 420px; margin: 12vh auto 0; padding: 20px;
-    background: var(--card); border: 1px solid var(--line); border-radius: 16px;
-  }
-  .gate h1 { margin-bottom: 6px; }
-  .gate input { margin: 12px 0 10px; text-align: center; letter-spacing: 4px; font-size: 20px; }
-  .gate button { width: 100%; }
+
   .footer {
-    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
-    margin-top: 14px;
+    position: sticky;
+    bottom: 0;
+    z-index: 10;
+    margin: 12px -12px 0;
+    padding: 10px 12px;
+    background: rgba(23, 29, 37, .96);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid var(--line);
   }
-  .footer button { min-width: 140px; }
-  .footer .hint { margin: 0; flex: 1; min-width: 220px; }
+  .footer button { width: 100%; padding: 11px 14px; font-size: 14px; }
+  .footer .hint { margin: 7px 0 0; text-align: center; }
+
+  .gate {
+    max-width: 420px;
+    margin: 12vh auto 0;
+    padding: 20px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+  }
+  .gate-title { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+  .gate .hint { margin: 0 0 14px; }
+  .gate input {
+    margin-bottom: 10px;
+    text-align: center;
+    letter-spacing: 8px;
+    font-size: 22px;
+    font-weight: 700;
+    font-family: Consolas, "SFMono-Regular", monospace;
+    padding: 11px 10px;
+  }
+  .gate input::placeholder { letter-spacing: 3px; font-size: 15px; color: #5d6877; }
+  .gate button { width: 100%; padding: 11px 14px; }
+  .gate .msg { margin: 10px 0 0; }
 </style>
 </head>
 <body>
 <div id="gate" class="gate hidden">
-  <h1>ORI Deck 配置</h1>
-  <p class="hint" style="margin-top:0">请输入 Deck 插件面板上显示的 6 位访问码。</p>
-  <input id="tokenInput" inputmode="text" autocomplete="off" autocapitalize="characters" placeholder="访问码">
+  <div class="gate-title">ORI Deck 配置</div>
+  <p class="hint">请输入 Deck QAM 面板上显示的 6 位数字访问码。</p>
+  <input id="tokenInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="one-time-code" placeholder="000000">
   <button id="gateBtn" type="button">进入配置</button>
   <div id="gateMsg" class="msg err"></div>
 </div>
 
-<div id="app" class="wrap hidden">
-  <header>
+<div id="app" class="shell hidden">
+  <header class="topbar">
     <div>
-      <h1>ORI Deck 配置</h1>
-      <div class="sub" id="connState">局域网配置</div>
+      <div class="head-title">ORI Deck</div>
+      <div class="head-sub"><span class="dot"></span><span id="connState">局域网配置</span></div>
     </div>
-    <div class="actions">
+    <div class="head-actions">
       <label class="check"><input type="checkbox" id="showSecrets"> 显示密钥</label>
-      <button id="reloadBtn" class="secondary" type="button">重新读取</button>
+      <button id="reloadBtn" class="ghost" type="button">刷新</button>
     </div>
   </header>
+
+  <div class="tabs" role="tablist" aria-label="配置分类">
+    <button type="button" class="tab active" data-tab="engine">引擎</button>
+    <button type="button" class="tab" data-tab="llm">LLM</button>
+    <button type="button" class="tab" data-tab="hotkey">热键</button>
+  </div>
+
   <div id="msg" class="msg"></div>
   <form id="form" autocomplete="off"></form>
+
   <div class="footer">
     <button id="saveBtn" type="button">保存配置</button>
-    <span class="hint">保存后下一次录音生效。仅建议在家庭局域网使用，不要在公共 Wi-Fi 暴露访问码。</span>
+    <p class="hint">保存后下一次录音生效</p>
   </div>
 </div>
 
@@ -130,35 +271,40 @@
     { label: "16k_yue", data: "16k_yue" },
     { label: "16k_zh_dialect", data: "16k_zh_dialect" },
   ];
-  const VOLC_RESOURCES = [
-    { label: "豆包大模型 2.0 · 按时长计费", data: "volc.seedasr.sauc.duration" },
-    { label: "豆包大模型 2.0 · 按并发计费", data: "volc.seedasr.sauc.concurrent" },
-    { label: "豆包大模型 1.0 · 按时长计费", data: "volc.bigasr.sauc.duration" },
-    { label: "豆包大模型 1.0 · 按并发计费", data: "volc.bigasr.sauc.concurrent" },
+  const VOLCENGINE_FAMILIES = [
+    { label: "豆包大模型 2.0", data: "seedasr" },
+    { label: "豆包大模型 1.0", data: "bigasr" },
   ];
-  const XFYUN_LANGS = [
-    { label: "中英 + 202 方言", data: "autodialect" },
-    { label: "37 语种（需工单开通）", data: "autominor" },
+  const VOLCENGINE_BILLINGS = [
+    { label: "按时长计费", data: "duration" },
+    { label: "按并发计费", data: "concurrent" },
   ];
   const XFYUN_STD_LANGS = [
     { label: "中文 / 中英混合", data: "cn" },
     { label: "英文", data: "en" },
   ];
-  const CLIPBOARD_BACKENDS = [
-    { label: "auto（自动）", data: "auto" },
-    { label: "klipper", data: "klipper" },
-    { label: "wl-copy", data: "wl-copy" },
-    { label: "gtk（Tkinter / GTK）", data: "gtk" },
-    { label: "xclip", data: "xclip" },
-    { label: "xsel", data: "xsel" },
-    { label: "none（不写剪贴板）", data: "none" },
-  ];
+  const HOTKEY_LABELS = {
+    DECK_L4: "背键 L4（左上）",
+    DECK_L5: "背键 L5（左下）",
+    DECK_R4: "背键 R4（右上）",
+    DECK_R5: "背键 R5（右下）",
+    DECK_L1: "肩键 L1",
+    DECK_R1: "肩键 R1",
+    DECK_LPAD_CLICK: "左触摸板（按下）",
+    DECK_RPAD_CLICK: "右触摸板（按下）",
+    DECK_LPAD_TOUCH: "左触摸板（触摸）",
+    DECK_RPAD_TOUCH: "右触摸板（触摸）",
+  };
 
   const $ = (id) => document.getElementById(id);
   const params = new URLSearchParams(location.search);
   let token = params.get("token") || "";
   let cfg = null;
   let engines = ["aliyun", "tencent", "volcengine", "xfyun"];
+  let hotkeyChoices = Object.keys(HOTKEY_LABELS);
+  let clipboardBackends = ["auto", "klipper", "wl-copy", "gtk", "xclip", "xsel", "none"];
+  let defaultLlmPrompt = "";
+  let activeTab = "engine";
   let msgTimer = null;
 
   try {
@@ -169,6 +315,32 @@
     String(value ?? "").replace(/[&<>"']/g, (ch) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
     }[ch]));
+
+  const hotkeyLabel = (spec) =>
+    String(spec || "")
+      .split("+")
+      .map((part) => part.trim())
+      .filter(Boolean)
+      .map((part) => HOTKEY_LABELS[part] || part)
+      .join(" + ");
+
+  const splitHotkey = (spec) => {
+    const parts = String(spec || "")
+      .split("+")
+      .map((part) => part.trim())
+      .filter((part) => Boolean(part) && Boolean(HOTKEY_LABELS[part]));
+    const primary = parts[0] || "DECK_L4";
+    const combo = parts.find((part, index) => index > 0 && part !== primary) || "";
+    return { primary, combo };
+  };
+
+  const parseVolcResource = (resourceId) => {
+    const parts = String(resourceId || "").split(".");
+    if (parts.length >= 4 && parts[0] === "volc" && parts[2] === "sauc") {
+      return { family: parts[1], billing: parts[3] };
+    }
+    return { family: "seedasr", billing: "duration" };
+  };
 
   function showMsg(text, isError) {
     const el = $("msg");
@@ -200,21 +372,32 @@
     opts = opts || {};
     const type = opts.type || "text";
     const value = currentSection(section)[key] ?? "";
-    const cls = type === "password" ? "secret" : "";
+    const cls = [type === "password" ? "secret" : "", opts.wide ? "wide" : ""]
+      .filter(Boolean)
+      .join(" ");
     return `<label class="field"><span>${esc(label)}</span>` +
       `<input class="${cls}" data-sec="${esc(section)}" data-key="${esc(key)}" data-type="${esc(type)}" ` +
       `type="${type === "number" ? "number" : type}" value="${esc(value)}" ` +
       `${opts.placeholder ? `placeholder="${esc(opts.placeholder)}"` : ""}></label>`;
   }
 
-  function toggleField(section, key, label) {
-    const checked = !!currentSection(section)[key];
-    return `<label class="check field-toggle">` +
-      `<input data-sec="${esc(section)}" data-key="${esc(key)}" data-type="bool" type="checkbox" ${checked ? "checked" : ""}>` +
-      `<span>${esc(label)}</span></label>`;
+  function textareaField(section, key, label, opts) {
+    opts = opts || {};
+    const value = currentSection(section)[key] ?? "";
+    return `<label class="field"><span>${esc(label)}</span>` +
+      `<textarea id="${esc(opts.id || "")}" ` +
+      `data-sec="${esc(section)}" data-key="${esc(key)}" data-type="string">${esc(value)}</textarea></label>`;
   }
 
-  function selectField(section, key, label, options) {
+  function toggleField(section, key, label) {
+    const checked = !!currentSection(section)[key];
+    return `<label class="check-row">` +
+      `<span>${esc(label)}</span>` +
+      `<input data-sec="${esc(section)}" data-key="${esc(key)}" data-type="bool" type="checkbox" ${checked ? "checked" : ""}></label>`;
+  }
+
+  function selectField(section, key, label, options, opts) {
+    opts = opts || {};
     const cur = String(currentSection(section)[key] ?? "");
     let list = options.slice();
     if (cur && !list.some((o) => String(o.data) === cur)) {
@@ -224,7 +407,7 @@
       `<option value="${esc(o.data)}" ${String(o.data) === cur ? "selected" : ""}>${esc(o.label)}</option>`
     ).join("");
     return `<label class="field"><span>${esc(label)}</span>` +
-      `<select data-sec="${esc(section)}" data-key="${esc(key)}" data-type="string">${optsHtml}</select></label>`;
+      `<select ${opts.id ? `id="${esc(opts.id)}" ` : ""}data-sec="${esc(section)}" data-key="${esc(key)}" data-type="string">${optsHtml}</select></label>`;
   }
 
   function render() {
@@ -234,107 +417,139 @@
       `<option value="${esc(o.data)}" ${o.data === engine ? "selected" : ""}>${esc(o.label)}</option>`
     ).join("");
 
+    const { primary, combo } = splitHotkey(cfg.hotkey && cfg.hotkey.key);
+    const primaryOptions = hotkeyChoices.map((k) =>
+      `<option value="${esc(k)}" ${k === primary ? "selected" : ""}>${esc(hotkeyLabel(k))}</option>`
+    ).join("");
+    const comboOptions = `<option value="">无（单键触发）</option>` + hotkeyChoices
+      .filter((k) => k !== primary)
+      .map((k) => `<option value="${esc(k)}" ${k === combo ? "selected" : ""}>${esc(hotkeyLabel(k))}</option>`)
+      .join("");
+
+    const volcModel = parseVolcResource(currentSection("volcengine").resource_id);
+    const volcFamilyOptions = VOLCENGINE_FAMILIES.map((o) =>
+      `<option value="${esc(o.data)}" ${o.data === volcModel.family ? "selected" : ""}>${esc(o.label)}</option>`
+    ).join("");
+    const volcBillingOptions = VOLCENGINE_BILLINGS.map((o) =>
+      `<option value="${esc(o.data)}" ${o.data === volcModel.billing ? "selected" : ""}>${esc(o.label)}</option>`
+    ).join("");
+
+    const clipboardOptions = clipboardBackends.map((b) => ({ label: b, data: b }));
+
     $("form").innerHTML = `
-      <section class="card">
-        <h2>当前引擎</h2>
-        <div class="grid">
-          <label class="field"><span>识别引擎</span>
-            <select id="engineSelect">${engineOptionsHtml}</select>
-          </label>
-        </div>
-        <p class="hint">在手机上切换引擎后，点最下方“保存配置”生效。</p>
-      </section>
-
-      <section class="card engine-section" data-engine="aliyun">
-        <h2>阿里云百炼</h2>
-        <div class="grid">
-          ${inputField("aliyun", "api_key", "百炼 API Key", { type: "password" })}
-          ${selectField("aliyun", "model", "模型", ALIYUN_MODELS)}
-          ${toggleField("aliyun", "disfluency_removal", "过滤语气词")}
-          ${inputField("aliyun", "max_sentence_silence", "断句静音阈值 (ms)", { type: "number" })}
-          ${inputField("aliyun", "vocabulary_id", "热词列表 ID（可选）")}
-          ${inputField("aliyun", "language_hints", "语种提示（如 zh，留空自动）")}
-        </div>
-      </section>
-
-      <section class="card engine-section" data-engine="tencent">
-        <h2>腾讯云</h2>
-        <div class="grid">
-          ${inputField("tencent", "app_id", "AppID")}
-          ${inputField("tencent", "secret_id", "SecretId", { type: "password" })}
-          ${inputField("tencent", "secret_key", "SecretKey", { type: "password" })}
-          ${selectField("tencent", "engine_model_type", "模型", TENCENT_MODELS)}
-          ${inputField("tencent", "filter_punc", "标点过滤（1 开 / 0 关）", { type: "number" })}
-          ${inputField("tencent", "convert_num_mode", "数字转换（1 开 / 0 关）", { type: "number" })}
-          ${inputField("tencent", "filter_dirty", "脏词过滤（1 开 / 0 关）", { type: "number" })}
-          ${inputField("tencent", "filter_modal", "语气词过滤（0-2）", { type: "number" })}
-          ${inputField("tencent", "hotword_id", "热词表 ID（可选）")}
-          ${inputField("tencent", "customization_id", "自学习模型 ID（可选）")}
-        </div>
-      </section>
-
-      <section class="card engine-section" data-engine="volcengine">
-        <h2>火山引擎</h2>
-        <div class="grid">
-          ${inputField("volcengine", "api_key", "新版 API Key", { type: "password" })}
-          ${inputField("volcengine", "app_id", "旧版 AppID（可选）")}
-          ${inputField("volcengine", "access_token", "旧版 Access Token（可选）", { type: "password" })}
-          ${selectField("volcengine", "resource_id", "模型与计费", VOLC_RESOURCES)}
-          ${toggleField("volcengine", "enable_ddc", "语义顺滑（去语气词/重复词）")}
-          ${toggleField("volcengine", "enable_nonstream", "二遍识别（静音后出更准结果）")}
-        </div>
-        <p class="hint">新版单密钥填 API Key；旧版双密钥填 AppID + Access Token，二选一即可。</p>
-      </section>
-
-      <section class="card engine-section" data-engine="xfyun">
-        <h2>讯飞</h2>
-        <div class="grid">
-          ${selectField("xfyun", "edition", "版本", [
-            { label: "大模型版（实时语音转写大模型）", data: "llm" },
-            { label: "标准版（实时语音转写）", data: "std" },
-          ])}
-          <div class="subgroup" data-xf-edition="llm">
-            ${inputField("xfyun", "app_id", "AppID（大模型版）")}
-            ${inputField("xfyun", "api_key", "APIKey（大模型版）", { type: "password" })}
-            ${inputField("xfyun", "api_secret", "APISecret（大模型版）", { type: "password" })}
-            ${selectField("xfyun", "lang", "语种（大模型版）", XFYUN_LANGS)}
-            ${toggleField("xfyun", "filter_modal", "过滤语气词（大模型版）")}
+      <div class="tab-panel" data-tab-panel="engine">
+        <div class="panel">
+          <div class="section">
+            <div class="section-title">当前引擎</div>
+            <div class="grid">
+              <label class="field"><span>识别引擎</span>
+                <select id="engineSelect">${engineOptionsHtml}</select>
+              </label>
+            </div>
           </div>
-          <div class="subgroup" data-xf-edition="std">
-            ${inputField("xfyun", "std_app_id", "AppID（标准版）")}
-            ${inputField("xfyun", "std_api_key", "APIKey（标准版）", { type: "password" })}
-            ${selectField("xfyun", "std_lang", "语种（标准版）", XFYUN_STD_LANGS)}
-            ${inputField("xfyun", "pd", "垂直领域（court/edu/finance/medical/tech，留空通用）")}
-            ${toggleField("xfyun", "std_punc", "过滤标点（标准版）")}
-            ${toggleField("xfyun", "std_filter_modal", "过滤语气词（标准版）")}
+
+          <div class="section engine-section" data-engine="aliyun">
+            <div class="section-title">阿里云百炼</div>
+            <div class="grid">
+              ${inputField("aliyun", "api_key", "百炼 API Key", { type: "password" })}
+              ${selectField("aliyun", "model", "模型", ALIYUN_MODELS)}
+              ${toggleField("aliyun", "disfluency_removal", "过滤语气词")}
+              ${inputField("aliyun", "max_sentence_silence", "断句静音阈值 (ms)", { type: "number" })}
+            </div>
+          </div>
+
+          <div class="section engine-section" data-engine="tencent">
+            <div class="section-title">腾讯云</div>
+            <div class="grid">
+              ${inputField("tencent", "app_id", "AppID")}
+              ${inputField("tencent", "secret_id", "SecretId", { type: "password" })}
+              ${inputField("tencent", "secret_key", "SecretKey", { type: "password" })}
+              ${selectField("tencent", "engine_model_type", "模型", TENCENT_MODELS)}
+            </div>
+          </div>
+
+          <div class="section engine-section" data-engine="volcengine">
+            <div class="section-title">火山引擎</div>
+            <div class="grid">
+              ${inputField("volcengine", "api_key", "API Key（新版单密钥）", { type: "password" })}
+              ${inputField("volcengine", "app_id", "App ID（旧版双密钥）")}
+              ${inputField("volcengine", "access_token", "Access Token（旧版双密钥）", { type: "password" })}
+              <label class="field"><span>模型</span>
+                <select id="volcFamily">${volcFamilyOptions}</select>
+              </label>
+              <label class="field"><span>计费方式</span>
+                <select id="volcBilling">${volcBillingOptions}</select>
+              </label>
+            </div>
+          </div>
+
+          <div class="section engine-section" data-engine="xfyun">
+            <div class="section-title">讯飞</div>
+            <div class="grid">
+              ${selectField("xfyun", "edition", "讯飞版本", [
+                { label: "实时语音转写大模型", data: "llm" },
+                { label: "实时语音转写标准版", data: "std" },
+              ])}
+              <div class="subgroup" data-xf-edition="llm">
+                ${inputField("xfyun", "app_id", "AppID")}
+                ${inputField("xfyun", "api_key", "APIKey", { type: "password" })}
+                ${inputField("xfyun", "api_secret", "APISecret", { type: "password" })}
+              </div>
+              <div class="subgroup" data-xf-edition="std">
+                ${inputField("xfyun", "std_app_id", "标准版 AppID")}
+                ${inputField("xfyun", "std_api_key", "标准版 APIKey", { type: "password" })}
+                ${selectField("xfyun", "std_lang", "语种", XFYUN_STD_LANGS)}
+              </div>
+            </div>
           </div>
         </div>
-      </section>
+      </div>
 
-      <section class="card">
-        <h2>LLM 文本修正</h2>
-        <div class="grid">
-          ${toggleField("llm", "enable", "启用 LLM 修正（粘贴前处理）")}
-          ${inputField("llm", "base_url", "接口地址 base_url")}
-          ${inputField("llm", "api_key", "API Key", { type: "password" })}
-          ${inputField("llm", "model", "模型")}
-          ${inputField("llm", "timeout_ms", "超时 (ms)", { type: "number" })}
-          ${inputField("llm", "prompt", "修正提示词（留空使用内置；用 {text} 占位）")}
+      <div class="tab-panel hidden" data-tab-panel="llm">
+        <div class="panel">
+          <div class="section">
+            <div class="section-title">LLM 文本修正</div>
+            <div class="grid">
+              ${toggleField("llm", "enable", "启用 LLM 修正（粘贴前处理）")}
+              ${inputField("llm", "base_url", "接口地址 base_url")}
+              ${inputField("llm", "api_key", "API Key", { type: "password" })}
+              ${inputField("llm", "model", "模型")}
+              ${inputField("llm", "timeout_ms", "超时 (ms)", { type: "number" })}
+              ${textareaField("llm", "prompt", "修正提示词（需含 {text} 占位）", { id: "llmPrompt" })}
+            </div>
+            <div class="row-actions">
+              <button id="resetPromptBtn" class="ghost" type="button">恢复主程序内置提示词</button>
+            </div>
+          </div>
         </div>
-      </section>
+      </div>
 
-      <section class="card">
-        <h2>录音与提示</h2>
-        <div class="grid">
-          ${inputField("recording", "auto_stop_seconds", "静音自动结束 (秒)", { type: "number" })}
-          ${inputField("recording", "max_session_seconds", "最长录音 (秒)", { type: "number" })}
-          ${inputField("recording", "energy_threshold", "语音能量阈值", { type: "number" })}
-          ${selectField("clipboard", "backend", "剪贴板写入方式", CLIPBOARD_BACKENDS)}
-          ${toggleField("feedback", "sound", "提示音（开始/完成/出错）")}
-          ${toggleField("feedback", "notify", "状态通知")}
+      <div class="tab-panel hidden" data-tab-panel="hotkey">
+        <div class="panel">
+          <div class="section">
+            <div class="section-title">热键与录音</div>
+            <div class="grid">
+              <label class="field"><span>触发键（Deck 手柄）</span>
+                <select id="hotkeyPrimary">${primaryOptions}</select>
+              </label>
+              <label class="field"><span>组合键（可选，需同时按住）</span>
+                <select id="hotkeyCombo">${comboOptions}</select>
+              </label>
+              <label class="field"><span>触发方式</span>
+                <select data-sec="hotkey" data-key="mode" data-type="string">
+                  <option value="hold" ${(cfg.hotkey && cfg.hotkey.mode) !== "toggle" ? "selected" : ""}>按住说话，松手结束</option>
+                  <option value="toggle" ${(cfg.hotkey && cfg.hotkey.mode) === "toggle" ? "selected" : ""}>按一下开始，再按一下结束</option>
+                </select>
+              </label>
+              ${inputField("recording", "auto_stop_seconds", "静音自动结束 (秒)", { type: "number" })}
+              ${inputField("recording", "max_session_seconds", "最长录音 (秒)", { type: "number" })}
+              ${selectField("clipboard", "backend", "剪贴板写入方式", clipboardOptions)}
+              ${toggleField("feedback", "sound", "提示音（开始/完成/出错）")}
+              ${toggleField("feedback", "notify", "状态通知（录音中/识别结果）")}
+            </div>
+          </div>
         </div>
-        <p class="hint">触发键（Deck 手柄按键/组合键）请在 Deck 的 QAM 面板里设置，网页不会修改它。</p>
-      </section>
+      </div>
     `;
 
     const engineSel = $("engineSelect");
@@ -345,10 +560,30 @@
     $("form").querySelectorAll("select[data-sec='xfyun'][data-key='edition']").forEach((sel) => {
       sel.addEventListener("change", updateVisibility);
     });
+    const resetBtn = $("resetPromptBtn");
+    if (resetBtn) {
+      resetBtn.addEventListener("click", () => {
+        const ta = $("llmPrompt");
+        if (ta) {
+          ta.value = defaultLlmPrompt;
+          ta.focus();
+        }
+      });
+    }
     if ($("showSecrets").checked) {
       document.querySelectorAll("input.secret").forEach((el) => { el.type = "text"; });
     }
     updateVisibility();
+    switchTab();
+  }
+
+  function switchTab() {
+    document.querySelectorAll("[data-tab-panel]").forEach((panel) => {
+      panel.classList.toggle("hidden", panel.dataset.tabPanel !== activeTab);
+    });
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.tab === activeTab);
+    });
   }
 
   function updateVisibility() {
@@ -383,6 +618,9 @@
       const data = await api("/api/config");
       cfg = data.config;
       engines = data.engines || engines;
+      hotkeyChoices = data.hotkey_choices || hotkeyChoices;
+      clipboardBackends = data.clipboard_backends || clipboardBackends;
+      defaultLlmPrompt = data.default_llm_prompt || defaultLlmPrompt;
       try { localStorage.setItem("oriDeckToken", token); } catch (e) {}
       if (params.has("token")) {
         try { history.replaceState(null, "", location.pathname); } catch (e) {}
@@ -423,6 +661,20 @@
         next[sec][key] = el.value;
       }
     });
+    const hp = $("hotkeyPrimary");
+    const hc = $("hotkeyCombo");
+    if (hp) {
+      const primary = hp.value;
+      const combo = hc ? hc.value : "";
+      if (!next.hotkey) next.hotkey = {};
+      next.hotkey.key = combo && combo !== primary ? `${primary}+${combo}` : primary;
+    }
+    const vf = $("volcFamily");
+    const vb = $("volcBilling");
+    if (vf && vb) {
+      if (!next.volcengine) next.volcengine = {};
+      next.volcengine.resource_id = `volc.${vf.value}.sauc.${vb.value}`;
+    }
     const btn = $("saveBtn");
     btn.disabled = true;
     btn.textContent = "正在保存…";
@@ -448,17 +700,27 @@
   }
 
   $("gateBtn").addEventListener("click", () => {
-    const value = $("tokenInput").value.trim().toUpperCase();
-    if (!value) {
-      $("gateMsg").textContent = "请输入访问码";
+    const value = $("tokenInput").value.replace(/\D/g, "");
+    if (!/^\d{6}$/.test(value)) {
+      $("gateMsg").textContent = "请输入 6 位数字访问码";
       return;
     }
     token = value;
     $("gateMsg").textContent = "";
     loadConfig();
   });
+  $("tokenInput").addEventListener("input", () => {
+    const input = $("tokenInput");
+    input.value = input.value.replace(/\D/g, "").slice(0, 6);
+  });
   $("tokenInput").addEventListener("keydown", (e) => {
     if (e.key === "Enter") $("gateBtn").click();
+  });
+  document.querySelectorAll(".tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      activeTab = btn.dataset.tab || "engine";
+      switchTab();
+    });
   });
   $("reloadBtn").addEventListener("click", () => loadConfig(true));
   $("saveBtn").addEventListener("click", saveConfig);

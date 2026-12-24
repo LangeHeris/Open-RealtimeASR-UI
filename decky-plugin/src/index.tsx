@@ -1,10 +1,13 @@
 import {
   ButtonItem,
   DropdownItem,
+  Focusable,
+  GamepadButton,
   PanelSection,
   PanelSectionRow,
   TextField,
   ToggleField,
+  getFocusNavController,
 } from "@decky/ui";
 import {
   addEventListener,
@@ -113,6 +116,7 @@ interface ConfigResponse {
   engines: string[];
   hotkey_choices: string[];
   clipboard_backends: string[];
+  default_llm_prompt?: string;
   web?: WebConfigInfo;
 }
 
@@ -157,16 +161,10 @@ interface ActionResult {
   message: string;
 }
 
-interface ImportResponse extends ActionResult {
-  config?: PluginConfig;
-  source?: string;
-}
-
 const getConfig = callable<[], ConfigResponse>("get_config");
 const saveConfig = callable<[PluginConfig], SaveResponse>("save_config");
 const getStatus = callable<[], StatusPayload>("get_status");
 const setupWorker = callable<[], ActionResult>("setup_worker");
-const importMainConfig = callable<[], ImportResponse>("import_main_config");
 const refreshWebConfig = callable<[], WebConfigInfo>("refresh_web_config");
 const startWebConfig = callable<[], WebConfigInfo>("start_web_config");
 const stopWebConfig = callable<[], WebConfigInfo>("stop_web_config");
@@ -177,6 +175,8 @@ const ENGINE_LABELS: Record<string, string> = {
   volcengine: "火山引擎",
   xfyun: "讯飞",
 };
+
+const TAB_IDS = ["status", "engine", "llm", "recording"] as const;
 
 const STATE_LABELS: Record<string, string> = {
   idle: "待机",
@@ -278,6 +278,7 @@ function Content() {
     engines: string[];
     hotkey_choices: string[];
     clipboard_backends: string[];
+    default_llm_prompt: string;
   } | null>(null);
   const [status, setStatus] = useState<StatusPayload | null>(null);
   const [webInfo, setWebInfo] = useState<WebConfigInfo | null>(null);
@@ -285,9 +286,10 @@ function Content() {
   const [webBusy, setWebBusy] = useState(false);
   const [saving, setSaving] = useState(false);
   const [installing, setInstalling] = useState(false);
-  const [importing, setImporting] = useState(false);
   const [notice, setNotice] = useState("");
   const [loadError, setLoadError] = useState("");
+  const [activeTab, setActiveTab] = useState("status");
+  const [focusedTab, setFocusedTab] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -303,6 +305,7 @@ function Content() {
           engines: configResp.engines,
           hotkey_choices: configResp.hotkey_choices,
           clipboard_backends: configResp.clipboard_backends,
+          default_llm_prompt: configResp.default_llm_prompt || "",
         });
         if (configResp.web) setWebInfo(configResp.web);
         setStatus(statusResp);
@@ -319,6 +322,91 @@ function Content() {
     return () => {
       alive = false;
       removeEventListener("ori_deck_state", listener);
+    };
+  }, []);
+
+  useEffect(() => {
+    const switchTab = (dir: -1 | 1) => {
+      setActiveTab((cur) => {
+        const idx = TAB_IDS.indexOf(cur as (typeof TAB_IDS)[number]);
+        if (dir < 0) return TAB_IDS[(idx <= 0 ? TAB_IDS.length : idx) - 1];
+        return TAB_IDS[(idx + 1) % TAB_IDS.length];
+      });
+    };
+
+    // 原始按键事件有明确的按下/抬起边沿，长按 L1/R1 不会连续翻页。
+    let unregisterRaw: (() => void) | null = null;
+    let heldLeft = false;
+    let heldRight = false;
+    try {
+      const input = (window as any).SteamClient?.Input;
+      if (input && typeof input.RegisterForControllerInputMessages === "function") {
+        const reg = input.RegisterForControllerInputMessages(
+          (_controllerIndex: number, button: number, pressed: boolean) => {
+            if (button === 30) {
+              if (pressed && !heldLeft) {
+                heldLeft = true;
+                switchTab(-1);
+              } else if (!pressed) {
+                heldLeft = false;
+              }
+            } else if (button === 31) {
+              if (pressed && !heldRight) {
+                heldRight = true;
+                switchTab(1);
+              } else if (!pressed) {
+                heldRight = false;
+              }
+            }
+          },
+        );
+        if (reg && typeof reg.unregister === "function") {
+          unregisterRaw = () => reg.unregister();
+        }
+      }
+    } catch (e) {
+      console.warn("ORI Deck 原始肩键监听注册失败", e);
+    }
+
+    const nav = getFocusNavController();
+    let restoreCatchAll: (() => void) | null = null;
+    let lastFallbackAt = 0;
+    if (nav && typeof nav.SetCatchAllGamepadInput === "function") {
+      const previous = nav.m_fnCatchAllGamepadInput || null;
+      const handler = (button?: number) => {
+        if (button !== GamepadButton.BUMPER_LEFT && button !== GamepadButton.BUMPER_RIGHT) {
+          return false;
+        }
+        if (!unregisterRaw) {
+          const now = Date.now();
+          if (now - lastFallbackAt > 500) {
+            lastFallbackAt = now;
+            switchTab(button === GamepadButton.BUMPER_LEFT ? -1 : 1);
+          }
+        }
+        return true;
+      };
+      try {
+        nav.SetCatchAllGamepadInput(handler);
+        restoreCatchAll = () => {
+          if (nav.m_fnCatchAllGamepadInput === handler) {
+            nav.SetCatchAllGamepadInput(previous);
+          }
+        };
+      } catch (e) {
+        console.warn("ORI Deck 肩键拦截注册失败", e);
+      }
+    }
+
+    return () => {
+      if (unregisterRaw) unregisterRaw();
+      if (restoreCatchAll) {
+        try {
+          restoreCatchAll();
+        } catch (e) {
+          console.warn("ORI Deck 肩键监听清理失败", e);
+        }
+      }
     };
   }, []);
 
@@ -393,21 +481,6 @@ function Content() {
     }
   };
 
-  const onImportMain = async () => {
-    if (importing) return;
-    setImporting(true);
-    setNotice("");
-    try {
-      const resp = await importMainConfig();
-      if (resp.ok && resp.config) setCfg(resp.config);
-      setNotice(resp.message || (resp.ok ? "导入成功" : "导入失败"));
-    } catch (e) {
-      setNotice(`导入失败：${String(e)}`);
-    } finally {
-      setImporting(false);
-    }
-  };
-
   const onSetupWorker = async () => {
     if (installing) return;
     setInstalling(true);
@@ -458,58 +531,52 @@ function Content() {
     setField("hotkey", "key", combo && combo !== primary ? `${primary}+${combo}` : primary);
   };
 
-  return (
-    <>
-      <PanelSection title="状态">
-        <PanelSectionRow>
-          <div style={{ fontSize: 12, lineHeight: 1.6 }}>
-            <div>
-              热键：{hotkeyLabel(cfg.hotkey.key)}（{cfg.hotkey.mode === "toggle" ? "切换" : "按住说话"}）
-              · 状态：{stateText}
-            </div>
-            <div>worker：{workerText}</div>
-            {status?.interim ? <div>识别中：{status.interim}</div> : null}
-            {status?.last_result?.text ? (
-              <div>
-                最近结果{status.last_result.injected
-                  ? "（已粘贴）"
-                  : status.last_result.clipboard_ok
-                    ? "（已复制，未粘贴）"
-                    : "（未粘贴）"}：
-                {status.last_result.text}
+  const tabs = [
+    {
+      id: "status",
+      title: "状态",
+      content: (
+        <>
+          <PanelSection title="运行状态">
+            <PanelSectionRow>
+              <div style={{ fontSize: 12, lineHeight: 1.6 }}>
+                <div>
+                  热键：{hotkeyLabel(cfg.hotkey.key)}（{cfg.hotkey.mode === "toggle" ? "切换" : "按住说话"}）
+                  · 状态：{stateText}
+                </div>
+                <div>worker：{workerText}</div>
+                {status?.interim ? <div>识别中：{status.interim}</div> : null}
+                {status?.last_result?.text ? (
+                  <div>
+                    最近结果{status.last_result.injected
+                      ? "（已粘贴）"
+                      : status.last_result.clipboard_ok
+                        ? "（已复制，未粘贴）"
+                        : "（未粘贴）"}：
+                    {status.last_result.text}
+                  </div>
+                ) : null}
+                {status?.last_error ? (
+                  <div style={{ color: "#ff8a80" }}>错误：{status.last_error}</div>
+                ) : null}
+                {status?.hotkey_error ? (
+                  <div style={{ color: "#ffb74d" }}>{status.hotkey_error}</div>
+                ) : null}
+                {worker?.message && !worker.running ? (
+                  <div style={{ opacity: 0.8 }}>{worker.message}</div>
+                ) : null}
               </div>
+            </PanelSectionRow>
+            {worker && !worker.installed ? (
+              <PanelSectionRow>
+                <ButtonItem layout="below" onClick={onSetupWorker}>
+                  {workerBusy ? "正在安装依赖…" : "安装识别依赖（numpy / websockets）"}
+                </ButtonItem>
+              </PanelSectionRow>
             ) : null}
-            {status?.last_error ? (
-              <div style={{ color: "#ff8a80" }}>错误：{status.last_error}</div>
-            ) : null}
-            {status?.hotkey_error ? (
-              <div style={{ color: "#ffb74d" }}>{status.hotkey_error}</div>
-            ) : null}
-            {worker?.message && !worker.running ? (
-              <div style={{ opacity: 0.8 }}>{worker.message}</div>
-            ) : null}
-          </div>
-        </PanelSectionRow>
-        {worker && !worker.installed ? (
-          <PanelSectionRow>
-            <ButtonItem layout="below" onClick={onSetupWorker}>
-              {workerBusy ? "正在安装依赖…" : "安装识别依赖（numpy / websockets）"}
-            </ButtonItem>
-          </PanelSectionRow>
-        ) : null}
-        <PanelSectionRow>
-          <ButtonItem layout="below" onClick={onSave}>
-            {saving ? "正在保存…" : "保存配置"}
-          </ButtonItem>
-        </PanelSectionRow>
-        {notice ? (
-          <PanelSectionRow>
-            <div style={{ fontSize: 11, opacity: 0.85 }}>{notice}</div>
-          </PanelSectionRow>
-        ) : null}
-      </PanelSection>
+          </PanelSection>
 
-      <PanelSection title="局域网配置服务">
+          <PanelSection title="局域网配置服务">
         {webInfo?.running ? (
           <>
             <PanelSectionRow>
@@ -521,7 +588,7 @@ function Content() {
                   </span>
                 </div>
                 <div>
-                  访问码：
+                  访问码（6 位数字）：
                   <span
                     style={{
                       fontFamily: "monospace",
@@ -585,9 +652,15 @@ function Content() {
             </PanelSectionRow>
           </>
         )}
-      </PanelSection>
-
-      <PanelSection title="云端识别引擎">
+          </PanelSection>
+        </>
+      ),
+    },
+    {
+      id: "engine",
+      title: "引擎",
+      content: (
+        <PanelSection title="云端识别引擎">
         <PanelSectionRow>
           <DropdownItem
             label="当前引擎"
@@ -608,18 +681,6 @@ function Content() {
               );
             }}
           />
-        </PanelSectionRow>
-        <PanelSectionRow>
-          <ButtonItem layout="below" onClick={onImportMain}>
-            {importing ? "正在导入…" : "从主程序 config.yaml 导入密钥/模型"}
-          </ButtonItem>
-        </PanelSectionRow>
-        <PanelSectionRow>
-          <div style={{ fontSize: 11, opacity: 0.75, lineHeight: 1.5 }}>
-            掌机输密钥太麻烦：把电脑主程序的 config.yaml 复制到 Deck 的「下载」文件夹
-            （或 ~/.config/ori-deck/import.yaml），点上面按钮即可导入各引擎密钥、模型和
-            LLM 配置；触发键/录音设置会保留。
-          </div>
         </PanelSectionRow>
         {cfg.engine === "aliyun" ? (
           <>
@@ -816,9 +877,14 @@ function Content() {
             )}
           </>
         ) : null}
-      </PanelSection>
-
-      <PanelSection title="LLM 文本修正">
+        </PanelSection>
+      ),
+    },
+    {
+      id: "llm",
+      title: "LLM",
+      content: (
+        <PanelSection title="LLM 文本修正">
         <PanelSectionRow>
           <ToggleField
             label="启用 LLM 修正（粘贴前处理）"
@@ -859,14 +925,27 @@ function Content() {
         </PanelSectionRow>
         <PanelSectionRow>
           <TextField
-            label="修正提示词（留空使用内置；用 {text} 占位）"
+            label="修正提示词（需含 {text} 占位）"
             value={cfg.llm.prompt}
             onChange={(e: any) => setField("llm", "prompt", e.target.value)}
           />
         </PanelSectionRow>
-      </PanelSection>
-
-      <PanelSection title="热键与录音">
+        <PanelSectionRow>
+          <ButtonItem
+            layout="below"
+            onClick={() => setField("llm", "prompt", meta.default_llm_prompt)}
+          >
+            恢复主程序内置提示词
+          </ButtonItem>
+        </PanelSectionRow>
+        </PanelSection>
+      ),
+    },
+    {
+      id: "recording",
+      title: "热键",
+      content: (
+        <PanelSection title="热键与录音">
         <PanelSectionRow>
           <DropdownItem
             label="触发键（Deck 手柄）"
@@ -952,7 +1031,94 @@ function Content() {
             桌面背景时只复制不自动粘贴，资源管理器地址栏和文本输入框仍会自动粘贴。
           </div>
         </PanelSectionRow>
+        </PanelSection>
+      ),
+    },
+  ];
+
+  const activeTabContent =
+    tabs.find((tab) => tab.id === activeTab)?.content ?? tabs[0].content;
+
+  return (
+    <>
+      <PanelSection>
+        <PanelSectionRow>
+          <div style={{ display: "flex", alignItems: "center", gap: 6, width: "100%" }}>
+            <span
+              style={{
+                flex: "0 0 auto",
+                fontSize: 10,
+                fontWeight: 700,
+                lineHeight: 1,
+                padding: "5px 5px",
+                borderRadius: 5,
+                background: "rgba(255, 255, 255, 0.16)",
+                color: "rgba(255, 255, 255, 0.85)",
+              }}
+            >
+              L1
+            </span>
+            <Focusable
+              flow-children="row"
+              style={{ display: "flex", gap: 6, flex: 1, minWidth: 0 }}
+            >
+              {tabs.map((tab) => {
+                const active = tab.id === activeTab;
+                const focused = tab.id === focusedTab;
+                return (
+                  <Focusable
+                    key={tab.id}
+                    preferredFocus={active}
+                    focusClassName="ori-deck-tab-focus"
+                    onFocus={() => setFocusedTab(tab.id)}
+                    onBlur={() => setFocusedTab((cur) => (cur === tab.id ? null : cur))}
+                    onGamepadFocus={() => setFocusedTab(tab.id)}
+                    onGamepadBlur={() => setFocusedTab((cur) => (cur === tab.id ? null : cur))}
+                    onClick={() => setActiveTab(tab.id)}
+                    onActivate={() => setActiveTab(tab.id)}
+                    style={{
+                      flex: 1,
+                      minWidth: 0,
+                      padding: "8px 0",
+                      borderRadius: 8,
+                      textAlign: "center",
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: "pointer",
+                      outline: focused ? "2px solid #8ec5ff" : "2px solid transparent",
+                      outlineOffset: 2,
+                      boxShadow: focused ? "0 0 0 2px rgba(142, 197, 255, 0.35)" : "none",
+                      background: active
+                        ? "rgba(255, 255, 255, 0.92)"
+                        : focused
+                          ? "rgba(255, 255, 255, 0.28)"
+                          : "rgba(255, 255, 255, 0.14)",
+                      color: active ? "#1b2838" : "#ffffff",
+                    }}
+                  >
+                    {tab.title}
+                  </Focusable>
+                );
+              })}
+            </Focusable>
+            <span
+              style={{
+                flex: "0 0 auto",
+                fontSize: 10,
+                fontWeight: 700,
+                lineHeight: 1,
+                padding: "5px 5px",
+                borderRadius: 5,
+                background: "rgba(255, 255, 255, 0.16)",
+                color: "rgba(255, 255, 255, 0.85)",
+              }}
+            >
+              R1
+            </span>
+          </div>
+        </PanelSectionRow>
       </PanelSection>
+      {activeTabContent}
       <PanelSection>
         <PanelSectionRow>
           <ButtonItem layout="below" onClick={onSave}>

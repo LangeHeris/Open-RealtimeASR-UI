@@ -37,6 +37,19 @@ def normalize_hotkey_key(value: Any) -> str:
             keys.append(key)
     return "+".join(keys) if keys else DEFAULT_HOTKEY
 
+# 与主程序 asr_voice/postprocess/llm_corrector.py 的 DEFAULT_PROMPT_ZH 保持一致
+DEFAULT_LLM_PROMPT = (
+    "修正以下 ASR 识别的中文文本。直接输出修正后的纯文本，"
+    "不要输出任何说明、解释、前缀、引号或\"请提供文本\"之类的话语。\n"
+    "规则：\n"
+    "- 修正同音错别字（结合上下文，如\"识图\"->\"识别\"）\n"
+    "- 仅当句子较长（含多个分句/逗号自然断点）时补全标点；"
+    "短句（几个字、单个词）不加任何标点，保持原样\n"
+    "- 去除口癖（\"那个\"\"然后\"\"嗯\"等无意义填充词）\n"
+    "- 不增删原意、不重写\n\n"
+    "文本：{text}"
+)
+
 DEFAULTS: dict[str, Any] = {
     "engine": "aliyun",
     "aliyun": {
@@ -87,7 +100,7 @@ DEFAULTS: dict[str, Any] = {
         "api_key": "",
         "model": "deepseek-flash",
         "timeout_ms": 3000,
-        "prompt": "",
+        "prompt": DEFAULT_LLM_PROMPT,
     },
     "hotkey": {
         "key": DEFAULT_HOTKEY,
@@ -157,6 +170,9 @@ def normalize_config(data: Any) -> dict[str, Any]:
     rec["max_session_seconds"] = max(5, min(600, int(rec.get("max_session_seconds", 60))))
     rec["energy_threshold"] = max(0, min(32767, int(rec.get("energy_threshold", 500))))
     cfg["llm"]["timeout_ms"] = max(500, min(60000, int(cfg["llm"].get("timeout_ms", 3000))))
+    prompt = cfg["llm"].get("prompt")
+    if not isinstance(prompt, str) or not prompt.strip():
+        cfg["llm"]["prompt"] = DEFAULT_LLM_PROMPT
     return cfg
 
 

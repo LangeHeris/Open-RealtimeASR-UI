@@ -98,117 +98,9 @@ def _is_non_input_focus(appid: str) -> bool:
     return bool(aid) and any(hint in aid for hint in _DESKTOP_APP_HINTS)
 
 
-_IMPORT_CANDIDATES = (
-    (".config", "ori-deck", "import.yaml"),
-    (".config", "ori-deck", "import.yml"),
-    (".config", "ori-deck", "import.json"),
-    ("Downloads", "config.yaml"),
-    ("Downloads", "config.yml"),
-    ("Downloads", "ori-deck-import.yaml"),
-    ("Desktop", "config.yaml"),
-    (".asr_voice", "config.yaml"),
-    ("config.yaml",),
-)
-_IMPORT_SECTIONS = ("aliyun", "tencent", "volcengine", "xfyun", "llm")
-
-
-def _load_config_document(path: Path) -> dict[str, Any]:
-    """读取主程序 config.yaml 或 JSON 配置；Decky 内置 Python 无 PyYAML 时回退系统 python3。"""
-    text = path.read_text(encoding="utf-8-sig")
-    try:
-        data = json.loads(text)
-        if isinstance(data, dict):
-            return data
-    except Exception:
-        pass
-    try:
-        import yaml  # type: ignore
-        data = yaml.safe_load(text)
-        if isinstance(data, dict):
-            return data
-    except Exception:
-        pass
-    try:
-        proc = subprocess.run(
-            [
-                "/usr/bin/python3", "-c",
-                "import json,sys,yaml; print(json.dumps(yaml.safe_load(open(sys.argv[1], encoding='utf-8')) or {}, ensure_ascii=False))",
-                str(path),
-            ],
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            text=True,
-            timeout=5.0,
-        )
-        if proc.returncode == 0:
-            data = json.loads(proc.stdout)
-            if isinstance(data, dict):
-                return data
-    except Exception:
-        pass
-    return {}
-
-
-def _coerce_imported_value(default: Any, current: Any, value: Any) -> Any:
-    if isinstance(default, bool):
-        if isinstance(value, bool):
-            return value
-        if isinstance(value, str):
-            low = value.strip().lower()
-            if low in ("true", "yes", "on", "1"):
-                return True
-            if low in ("false", "no", "off", "0"):
-                return False
-        return current
-    if isinstance(default, (int, float)) and not isinstance(default, bool):
-        if isinstance(value, bool):
-            return current
-        try:
-            return type(default)(value)
-        except (TypeError, ValueError):
-            return current
-    if isinstance(default, str):
-        if not isinstance(value, str):
-            return current
-        # 主配置里没填的密钥不覆盖插件里已填的值
-        if not value.strip() and str(current or "").strip():
-            return current
-        return value
-    return current
-
-
-def merge_main_config(current: dict[str, Any], source: dict[str, Any]) -> dict[str, Any]:
-    """把主程序 config.yaml 的引擎密钥/模型/LLM 合并进插件配置，保留触发键/录音设置。"""
-    cfg = deck_cfg.normalize_config(current)
-    engine = str(source.get("engine", "") or "").strip().lower()
-    if engine in deck_cfg.ENGINES:
-        cfg["engine"] = engine
-    for section in _IMPORT_SECTIONS:
-        src_sec = source.get(section)
-        if not isinstance(src_sec, dict):
-            continue
-        defaults = deck_cfg.DEFAULTS.get(section, {})
-        cur_sec = cfg.setdefault(section, {})
-        for key, default_val in defaults.items():
-            if key not in src_sec:
-                continue
-            cur_sec[key] = _coerce_imported_value(default_val, cur_sec.get(key), src_sec[key])
-    if cfg["xfyun"].get("edition") not in ("llm", "std"):
-        cfg["xfyun"]["edition"] = deck_cfg.DEFAULTS["xfyun"]["edition"]
-    return deck_cfg.normalize_config(cfg)
-
-
-def find_import_config(home: Path) -> Path | None:
-    for parts in _IMPORT_CANDIDATES:
-        path = home.joinpath(*parts)
-        if path.is_file():
-            return path
-    return None
-
-
 _WEB_PORT_START = 8765
-_WEB_TOKEN_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+# 局域网配置服务访问码：6 位纯数字
+_WEB_TOKEN_ALPHABET = "0123456789"
 _WEB_CLIPBOARD_BACKENDS = ["auto", "klipper", "wl-copy", "gtk", "xclip", "xsel", "none"]
 
 
@@ -307,7 +199,9 @@ class _WebConfigHandler(BaseHTTPRequestHandler):
                         "ok": True,
                         "config": cfg,
                         "engines": list(deck_cfg.ENGINES),
+                        "hotkey_choices": list(deck_cfg.HOTKEY_CHOICES),
                         "clipboard_backends": list(_WEB_CLIPBOARD_BACKENDS),
+                        "default_llm_prompt": deck_cfg.DEFAULT_LLM_PROMPT,
                     },
                 )
             except Exception as exc:
@@ -717,6 +611,7 @@ class Plugin:
             "clipboard_backends": [
                 "auto", "klipper", "wl-copy", "gtk", "xclip", "xsel", "none",
             ],
+            "default_llm_prompt": deck_cfg.DEFAULT_LLM_PROMPT,
             "web": self._web_info(),
         }
 
@@ -735,42 +630,6 @@ class Plugin:
         else:
             self._publish_from_thread()
         return {"ok": True, "config": saved}
-
-    async def import_main_config(self) -> dict[str, Any]:
-        if self._home is None or self._cfg_path is None:
-            return {"ok": False, "message": "插件尚未初始化"}
-        path = find_import_config(self._home)
-        if path is None:
-            return {
-                "ok": False,
-                "message": (
-                    "未找到导入文件：把主程序的 config.yaml 复制到 Deck 的「下载」文件夹，"
-                    "或放到 ~/.config/ori-deck/import.yaml 后再点导入"
-                ),
-            }
-        try:
-            source = await asyncio.to_thread(_load_config_document, path)
-        except Exception as exc:
-            _log_exc("读取导入配置失败")
-            return {"ok": False, "message": f"读取配置失败：{exc}"}
-        if not source:
-            return {"ok": False, "message": f"无法解析配置文件：{path.name}"}
-        try:
-            current = deck_cfg.load_config(self._cfg_path)
-            merged = merge_main_config(current, source)
-            saved = deck_cfg.save_config(merged, self._cfg_path, self._uid, self._gid)
-        except Exception as exc:
-            _log_exc("导入配置失败")
-            return {"ok": False, "message": f"导入失败：{exc}"}
-        self._apply_hotkey_cfg(saved)
-        self._publish_from_thread()
-        engine = str(saved.get("engine", ""))
-        return {
-            "ok": True,
-            "message": f"已导入 {path.name}（当前引擎：{engine}），下一次录音生效",
-            "config": saved,
-            "source": str(path),
-        }
 
     async def get_web_config_info(self) -> dict[str, Any]:
         return self._web_info()
