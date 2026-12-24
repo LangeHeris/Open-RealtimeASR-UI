@@ -36,11 +36,22 @@
 
 **Open-RealtimeASR-UI（ORI）是一款面向 Windows 的实时语音输入法**：按下全局热键开口说话，文字实时出现在光标所在位置——任何输入框都行，游戏里也行；它是 Windows 原生语音输入（Win+H）的开源替代方案。
 
-它的核心设计是**不锁定引擎、自定义听写行为**：云端四家高精度实时流式识别引擎，外加离线本地引擎 FunASR（Paraformer-zh-streaming），右键菜单里自由切换文本注入方式，听写链路上的 AI 功能、语音命令与 AI 实时语音对话，每项都能按需开关。
+它的核心设计是**不锁定引擎、自定义听写行为**：云端四家大厂高精度实时流式识别引擎，外加离线本地引擎 FunASR（Paraformer-zh-streaming），右键菜单里自由切换文本注入方式，听写链路上的 AI 功能、语音命令与 AI 实时语音对话，每项都能按需开关。
 
 > 建议在耳机环境下使用，以免扬声器回声干扰识别。完整操作说明见 [用户说明书](docs/User_Doc_zh.md) 演示视频见 [Bilibili](https://www.bilibili.com/video/BV1yAaV68Evr)
 
  ![ori](docs/ori.gif)
+
+## 下载途径
+
+
+- **源码版**：克隆本仓库，按[快速上手](#快速上手)运行；本地 FunASR 模型由用户自行下载
+
+- **打包版**：**[下载最新版](https://github.com/LangeHeris/Open-RealtimeASR-UI/releases/latest/download/ORI-win64.zip)** —— 历史版本、发布说明与校验和见 [Releases](https://github.com/LangeHeris/Open-RealtimeASR-UI/releases) 页，不包含本地引擎及依赖。
+
+- **Steam 版**：**[在 Steam 上查看 ORI Voice](https://store.steampowered.com/app/5295220/)** —— 由 Steam 自动管理安装与更新，内置离线中文识别引擎FunASR及依赖，另含创意工坊内容（支持开源版的功能扩展）、云存档、统计与独占像素主题。
+
+  > Steam 版为付费版，可视为资助开发者的一种方式，额外提供 Steam 平台自带的便利。云端引擎、AI功能需通过创意工坊功能包启用。
 
 ## 快速上手
 
@@ -138,11 +149,7 @@ pip install funasr
 ## 项目文档
 
 - **[用户说明书](docs/User_Doc_zh.md)**：完整的使用指南——安装与首次配置、界面说明、引擎配置、AI 修正、语音命令、实时语音对话、设置界面、配置字段、常见问题与故障排查
-
 - **[配置模板](config/config.example.yaml)**：完整配置字段及注释；配置文件查找顺序与常用字段速查见用户说明书第 12 章
-
-- **[贡献指南](CONTRIBUTING.md)**：开发环境、代码结构约定与提交规范
-
 - **[第三方声明](THIRD_PARTY_NOTICES.md)**：第三方组件完整清单、版权署名与商用合规说明
 
 ## 项目结构
@@ -161,17 +168,6 @@ themes/             # 扩展主题包库
 fonts/              # 内置字体（仅本地/渠道版构建使用，不入公开仓；缺省时自动回退系统字体）
 docs/               # 文档
 ```
-
-## 下载途径
-
-
-- **源码**：克隆本仓库，按[快速上手](#快速上手)运行；本地 FunASR 模型由用户自行下载
-
-- **打包版**：**[下载最新版](https://github.com/LangeHeris/Open-RealtimeASR-UI/releases/latest/download/ORI-win64.zip)** —— 历史版本、发布说明与校验和见 [Releases](https://github.com/LangeHeris/Open-RealtimeASR-UI/releases) 页，不包含本地引擎及依赖。
-
-- **Steam 版**：**[在 Steam 上查看 ORI Voice](https://store.steampowered.com/app/5295220/)** —— 由 Steam 自动管理安装与更新，内置离线中文识别引擎FunASR及依赖，另含创意工坊内容（支持开源版的功能扩展）、云存档、统计与独占像素主题。
-
-  > Steam 版为付费版，可视为资助开发者的一种方式，额外提供 Steam 平台自带的便利。云端引擎、AI功能需通过创意工坊功能包启用。
 
 
 ## 隐私声明

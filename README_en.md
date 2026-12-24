@@ -36,11 +36,21 @@
 
 **Open-RealtimeASR-UI (ORI) is a real-time voice input method for Windows**: press a global hotkey, start talking, and your words appear at the cursor in real time — in any text field, games included. It is an open-source alternative to Windows built-in Voice Typing (Win+H).
 
-Its core design is **no engine lock-in, dictation behavior is yours to define**: four high-accuracy real-time streaming cloud recognition engines, plus the offline local FunASR engine (Paraformer-zh-streaming) — switch them and the text injection method freely from the right-click menu. Around the dictation pipeline it offers AI features, voice commands and AI real-time voice conversation, each toggleable on demand.
+Its core design is **no engine lock-in, dictation behavior is yours to define**: four major cloud providers' high-accuracy real-time streaming recognition engines, plus the offline local FunASR engine (Paraformer-zh-streaming) — switch them and the text injection method freely from the right-click menu. Around the dictation pipeline it offers AI features, voice commands and AI real-time voice conversation, each toggleable on demand.
 
 > Headphones are recommended to keep speaker echo from interfering with recognition. For the complete guide see the [User Manual](docs/User_Doc_en.md) — demo video: [Bilibili](https://www.bilibili.com/video/BV1yAaV68Evr)
 
  ![ori](docs/ori.gif)
+
+## Downloads
+
+- **Source build**: clone this repo and follow the [Quick Start](#quick-start); local FunASR models are downloaded by the user
+
+- **Packaged build**: **[download the latest](https://github.com/LangeHeris/Open-RealtimeASR-UI/releases/latest/download/ORI-win64.zip)** — past versions, release notes and checksums are on the [Releases](https://github.com/LangeHeris/Open-RealtimeASR-UI/releases) page; does not include the local engine or its dependencies.
+
+- **Steam edition**: **[View ORI Voice on Steam](https://store.steampowered.com/app/5295220/)** — Steam handles installation and updates for you, with the offline Chinese recognition engine FunASR and its dependencies built in. Also includes Steam Workshop content (supporting the same feature extensions as the open-source build), Steam Cloud, Stats and an exclusive pixel-art theme.
+
+  > The Steam edition is a paid release: one way to support the developer, with the added conveniences of the Steam platform. Cloud engines and AI features are enabled by a Workshop feature pack.
 
 ## Quick Start
 
@@ -136,11 +146,7 @@ Provider keys, models, personas and behavior differences: see Chapter 9 of the [
 ## Documentation
 
 - **[User Manual](docs/User_Doc_en.md)**: the complete guide — installation and first-run setup, UI overview, engine configuration, AI correction, voice commands, real-time voice conversation, settings pages, configuration fields, FAQ and troubleshooting
-
 - **[Config template](config/config.example.yaml)**: every configuration field with comments; the config file lookup order and a quick reference of common fields are in Chapter 12 of the User Manual
-
-- **[Contributing guide](CONTRIBUTING.md)**: development environment, code structure conventions and commit guidelines
-
 - **[Third-party notices](THIRD_PARTY_NOTICES.md)**: full list of third-party components, copyright attributions and commercial compliance notes
 
 ## Project Layout
@@ -159,16 +165,6 @@ themes/             # extension theme pack library
 fonts/              # bundled fonts (local/channel builds only, not in the public repo; falls back to system fonts when absent)
 docs/               # documentation
 ```
-
-## Downloads
-
-- **Source**: clone this repo and follow the [Quick Start](#quick-start); local FunASR models are downloaded by the user
-
-- **Packaged build**: **[download the latest](https://github.com/LangeHeris/Open-RealtimeASR-UI/releases/latest/download/ORI-win64.zip)** — past versions, release notes and checksums are on the [Releases](https://github.com/LangeHeris/Open-RealtimeASR-UI/releases) page; does not include the local engine or its dependencies.
-
-- **Steam edition**: **[View ORI Voice on Steam](https://store.steampowered.com/app/5295220/)** — Steam handles installation and updates for you, with the offline Chinese recognition engine FunASR and its dependencies built in. Also includes Steam Workshop content (supporting the same feature extensions as the open-source build), Steam Cloud, Stats and an exclusive pixel-art theme.
-
-  > The Steam edition is a paid release: one way to support the developer, with the added conveniences of the Steam platform. Cloud engines and AI features are enabled by a Workshop feature pack.
 
 ## Privacy
 
